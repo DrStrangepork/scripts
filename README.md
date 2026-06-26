@@ -14,7 +14,7 @@ Helpful scripts I've written for various reasons
   - Updates CloudFormation stack STACKNAME in region(s) REGION\[,REGION,...] with template TEMPLATE
 - aws-cf-validate-cloudformation.sh
   - Performs a JSON syntax check on TEMPLATE(s), and if it passes uploads it to s3://\${bucket}/tmp/ and performs a CloudFormation validation on it.
-    - Requires [jq](https://stedolan.github.io/jq/)
+    - Requires `jq` or `yq`, depending on the TEMPLATE format
 - aws-cw-alarms-with-missing-dimensions.py
   - Reports and optionally deletes CloudWatch alarms that monitor non-existent resources
   - Requires `boto3`: `pip install -r requirements.txt`
