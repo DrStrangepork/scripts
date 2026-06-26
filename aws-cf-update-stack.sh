@@ -24,7 +24,7 @@ Options:
 prereq="Prerequisites are missing and must be installed before continuing:\n"
 missing_req=false
 if ! aws --version >/dev/null 2>&1; then
-  prereq+="\t'aws' python cli from http://aws.amazon.com/cli/\n"
+  prereq+="\t'aws' cli from 'brew install awscli'\n"
   missing_req=true
 fi
 if $missing_req; then
