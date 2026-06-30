@@ -2,6 +2,8 @@
 AWSRegs="ap-northeast-1 ap-northeast-2 ap-south-1 ap-southeast-1 ap-southeast-2 ca-central-1 eu-central-1 eu-west-1 eu-west-2 eu-west-3 sa-east-1 us-east-1 us-east-2 us-west-1 us-west-2"
 profile=${AWS_DEFAULT_PROFILE:-none}
 regions=${AWS_DEFAULT_REGION:-us-east-1}
+tag_args=()
+param_args=()
 
 
 usage() {
@@ -9,11 +11,13 @@ usage() {
 "$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
 Usage:  Creates CloudFormation stack STACKNAME in region(s) REGION[,REGION,...]
         using template TEMPLATE
-Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-east-1,us-west2 -t svc.json
+Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-east-1,us-west2 -t svc.json -g Environment=dev -P Service=svc
 Required: -s STACKNAME -t TEMPLATE
 Options:
   -s STACKNAME  name of stack
   -t TEMPLATE   name of template
+  -g TAG        stack tag in KEY=VALUE format; repeat for multiple tags
+  -P PARAM      stack parameter in KEY=VALUE format; repeat for multiple params
   -p            AWS profile (default: AWS_DEFAULT_PROFILE or \"none\")
   -r            comma-delimited list of regions
                   (default: AWS_DEFAULT_REGION or us-east-1; \"all\" = all)
@@ -24,7 +28,7 @@ Options:
 prereq="Prerequisites are missing and must be installed before continuing:\n"
 missing_req=false
 if ! aws --version >/dev/null 2>&1; then
-  prereq+="\t'aws' python cli from http://aws.amazon.com/cli/\n"
+  prereq+="\t'aws' cli from 'brew install awscli'\n"
   missing_req=true
 fi
 if $missing_req; then
@@ -34,8 +38,20 @@ fi
 
 
 [[ "$*" =~ "--help" ]] && { usage | less; exit; }
-while getopts ":p:r:s:t:h" opt; do
+while getopts ":g:P:p:r:s:t:h" opt; do
   case $opt in
+    g)  if [[ "$OPTARG" != *=* || -z "${OPTARG%%=*}" ]]; then
+          echo "Error: invalid tag - $OPTARG (expected KEY=VALUE)" >&2
+          exit 1
+        fi
+        tag_args+=("Key=${OPTARG%%=*},Value=${OPTARG#*=}")
+        ;;
+    P)  if [[ "$OPTARG" != *=* || -z "${OPTARG%%=*}" ]]; then
+          echo "Error: invalid parameter - $OPTARG (expected KEY=VALUE)" >&2
+          exit 1
+        fi
+        param_args+=("ParameterKey=${OPTARG%%=*},ParameterValue=${OPTARG#*=}")
+        ;;
     p)  profile=$OPTARG
         ;;
     r)  [ "${OPTARG,,}" == "all" ] && { regions=$AWSRegs; continue; }
@@ -76,6 +92,10 @@ for reg in $regions; do
     echo "Error: Stack $STACKNAME already exists in region $reg" >&2
     exit 1
   fi
-  echo aws --profile $profile --region $reg cloudformation create-stack --stack-name $STACKNAME --template-body file://$TEMPLATE --capabilities CAPABILITY_IAM
-  aws --profile $profile --region $reg cloudformation create-stack --stack-name $STACKNAME --template-body file://$TEMPLATE --capabilities CAPABILITY_IAM
+  cmd=(aws --profile "$profile" --region "$reg" cloudformation create-stack --stack-name "$STACKNAME" --template-body "file://$TEMPLATE" --capabilities CAPABILITY_NAMED_IAM)
+  [ ${#tag_args[@]} -gt 0 ] && cmd+=(--tags "${tag_args[@]}")
+  [ ${#param_args[@]} -gt 0 ] && cmd+=(--parameters "${param_args[@]}")
+  printf '%s ' "${cmd[@]}"
+  echo
+  "${cmd[@]}"
 done

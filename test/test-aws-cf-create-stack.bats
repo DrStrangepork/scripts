@@ -11,6 +11,8 @@ scr='aws-cf-create-stack.sh'
 
   assert_success
   assert_line --partial "Usage:"
+  assert_line --partial "-g TAG"
+  assert_line --partial "-P PARAM"
 }
 
 @test "Should print help if no arguments are provided, and exit unsuccessfully" {
@@ -32,6 +34,20 @@ scr='aws-cf-create-stack.sh'
 
   assert_failure
   assert_line --partial "Usage:"
+}
+
+@test "Should reject an invalid tag format" {
+  run $scr -s svc-stack -t svc.json -g invalidtag
+
+  assert_failure
+  assert_line --partial "Error: invalid tag - invalidtag"
+}
+
+@test "Should reject an invalid parameter format" {
+  run $scr -s svc-stack -t svc.json -P invalidparam
+
+  assert_failure
+  assert_line --partial "Error: invalid parameter - invalidparam"
 }
 
 
@@ -113,6 +129,6 @@ scr='aws-cf-create-stack.sh'
 #     echo "Error: Stack $STACKNAME already exists in region $reg" >&2
 #     exit 1
 #   fi
-#   echo aws --profile $profile --region $reg cloudformation create-stack --stack-name $STACKNAME --template-body file://$TEMPLATE --capabilities CAPABILITY_IAM
-#   aws --profile $profile --region $reg cloudformation create-stack --stack-name $STACKNAME --template-body file://$TEMPLATE --capabilities CAPABILITY_IAM
+#   echo aws --profile $profile --region $reg cloudformation create-stack --stack-name $STACKNAME --template-body file://$TEMPLATE --capabilities CAPABILITY_NAMED_IAM
+#   aws --profile $profile --region $reg cloudformation create-stack --stack-name $STACKNAME --template-body file://$TEMPLATE --capabilities CAPABILITY_NAMED_IAM
 # done
