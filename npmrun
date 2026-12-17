@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+
+npmrun() {
+    local scripts stage matches selected default result use_defaults usage
+    result=0
+    use_defaults=0
+    usage=$'Usage: npmrun [-d | -h | --help]\n  -d  Use exact matches without prompting; skip ambiguous stages without an exact match\n  -h, --help  Show this help'
+
+    if [[ $# -eq 1 && ( "$1" == "-h" || "$1" == "--help" ) ]]; then
+        printf '%s\n' "$usage"
+        return 0
+    elif [[ $# -eq 1 && "$1" == "-d" ]]; then
+        use_defaults=1
+    elif [[ $# -ne 0 ]]; then
+        printf '%s\n' "$usage" >&2
+        return 1
+    fi
+    if [[ ! -f package.json ]]; then
+        echo "npmrun: package.json not found in the current directory" >&2
+        return 1
+    fi
+    scripts=$(jq -c '
+        if (.scripts | type) == "object" then .scripts
+        else error("package.json must contain a scripts object")
+        end
+    ' package.json) || return 1
+
+    for stage in lint build test synth; do
+        matches=$(jq -r --arg stage "$stage" '
+            keys[] | select(ascii_downcase | contains($stage))
+        ' <<< "$scripts") || return 1
+
+        if [[ -z "$matches" ]]; then
+            echo "npmrun: no script found for $stage" >&2
+            result=1
+            continue
+        fi
+        selected="$matches"
+        if [[ "$matches" == *$'\n'* ]]; then
+            default=$(jq -r --arg stage "$stage" \
+                'if has($stage) then $stage else "" end' <<< "$scripts") || return 1
+            if [[ "$use_defaults" -eq 1 ]]; then
+                if [[ -z "$default" ]]; then
+                    echo "npmrun: no exact match for $stage; skipping" >&2
+                    continue
+                fi
+                selected="$default"
+            else
+                printf 'npmrun: choose a script for %s:\n' "$stage"
+                printf '%s\n' "$matches" | awk '{printf "  %d) %s\n", NR, $0}'
+                if [[ -n "$default" ]]; then
+                    printf 'Option [%s]: ' "$default"
+                else
+                    printf 'Option: '
+                fi
+                if ! IFS= read -r selected; then
+                    echo "npmrun: no script selected for $stage" >&2
+                    return 1
+                fi
+                if [[ -z "$selected" ]]; then
+                    selected="$default"
+                elif [[ "$selected" =~ ^[1-9][0-9]*$ ]]; then
+                    selected=$(printf '%s\n' "$matches" | awk -v choice="$selected" 'NR == choice {print; exit}')
+                else
+                    echo "npmrun: invalid selection: $selected" >&2
+                    return 1
+                fi
+                if [[ -z "$selected" ]]; then
+                    echo "npmrun: invalid selection" >&2
+                    return 1
+                fi
+            fi
+        fi
+        echo "npm run $selected"
+        if ! npm run "$selected"; then
+            echo "npmrun: script failed: $selected" >&2
+            result=1
+        fi
+    done
+    return "$result"
+}
+
+npmrun "$@"

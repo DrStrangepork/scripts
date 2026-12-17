@@ -1,0 +1,133 @@
+#!/usr/bin/env bats
+
+load 'libs/bats-support/load'
+load 'libs/bats-assert/load'
+
+setup() {
+  unset -f npm
+  SCRIPT="$BATS_TEST_DIRNAME/../npmrun"
+  TEST_DIRECTORY=$(mktemp -d "${TMPDIR:-/tmp}/npmrun-test.XXXXXX")
+  export NPMRUN_LOG="$TEST_DIRECTORY/npm.log"
+  export PATH="$TEST_DIRECTORY:$PATH"
+  printf '%s\n' '#!/usr/bin/env bash' \
+    'printf "%s\n" "$2" >> "$NPMRUN_LOG"' \
+    '[[ "${NPMRUN_FAIL:-}" != "$2" ]]' > "$TEST_DIRECTORY/npm"
+  chmod +x "$TEST_DIRECTORY/npm"
+  cd "$TEST_DIRECTORY"
+  printf '%s\n' '{"scripts":{"lint":"","build":"","test":"","synth":"","synth:cluster":"","synth:pb":""}}' > package.json
+}
+
+teardown() {
+  rm -rf "$TEST_DIRECTORY"
+}
+
+@test "shows numbered choices and runs the selected script" {
+  run "$SCRIPT" <<< '2'
+
+  assert_success
+  assert_output --partial '1) synth'
+  assert_output --partial '2) synth:cluster'
+  assert_output --partial '3) synth:pb'
+  [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest\nsynth:cluster' ]
+}
+
+@test "accepts the exact match when the selection is empty" {
+  run "$SCRIPT" <<< ''
+
+  assert_success
+  assert_output --partial 'Option [synth]:'
+  [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest\nsynth' ]
+}
+
+@test "uses exact matches without prompting with -d" {
+  run "$SCRIPT" -d </dev/null
+
+  assert_success
+  refute_output --partial 'choose a script'
+  [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest\nsynth' ]
+}
+
+@test "skips ambiguous stages without an exact match with -d" {
+  printf '%s\n' '{"scripts":{"lint":"","build":"","test":"","synth:cluster":"","synth:pb":""}}' > package.json
+  run "$SCRIPT" -d </dev/null
+
+  assert_success
+  assert_output --partial 'no exact match for synth; skipping'
+  [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest' ]
+}
+
+@test "runs a single similar match automatically" {
+  printf '%s\n' '{"scripts":{"lint":"","build":"","test":"","synth:cluster":""}}' > package.json
+  run "$SCRIPT" </dev/null
+
+  assert_success
+  [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest\nsynth:cluster' ]
+}
+
+@test "rejects an invalid selection" {
+  run "$SCRIPT" <<< '9'
+
+  assert_failure
+  assert_output --partial 'invalid selection'
+  [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest' ]
+}
+
+@test "rejects an empty selection when there is no exact match" {
+  printf '%s\n' '{"scripts":{"lint":"","build":"","test":"","synth:cluster":"","synth:pb":""}}' > package.json
+  run "$SCRIPT" <<< ''
+
+  assert_failure
+  assert_output --partial 'invalid selection'
+  [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest' ]
+}
+
+@test "stops when interactive input is unavailable" {
+  run "$SCRIPT" </dev/null
+
+  assert_failure
+  assert_output --partial 'no script selected for synth'
+  [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest' ]
+}
+
+@test "reports missing scripts and continues to later stages" {
+  printf '%s\n' '{"scripts":{"build":"","test":"","synth":""}}' > package.json
+  run "$SCRIPT"
+
+  assert_failure
+  assert_output --partial 'no script found for lint'
+  [ "$(cat "$NPMRUN_LOG")" = $'build\ntest\nsynth' ]
+}
+
+@test "continues after a script fails and returns failure" {
+  export NPMRUN_FAIL=build
+  run "$SCRIPT" -d
+
+  assert_failure
+  assert_output --partial 'script failed: build'
+  [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest\nsynth' ]
+}
+
+@test "reports a missing package manifest" {
+  rm package.json
+  run "$SCRIPT"
+
+  assert_failure
+  assert_output --partial 'package.json not found'
+}
+
+@test "rejects an invalid package manifest" {
+  printf '%s\n' '{invalid' > package.json
+  run "$SCRIPT"
+
+  assert_failure
+  [ ! -e "$NPMRUN_LOG" ]
+}
+
+@test "prints help without a package manifest" {
+  rm package.json
+  run "$SCRIPT" --help
+
+  assert_success
+  assert_output --partial 'Usage: npmrun'
+  assert_output --partial '-d  Use exact matches without prompting'
+}

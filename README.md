@@ -35,6 +35,11 @@ Helpful scripts I've written for various reasons
   - Resets the timestamps of all files in a git repo to their commit dates
 - nmap-report.sh
   - Performs a port scan on a given target and saves an HTML report to ./nmap-report.html
+- npmrun
+  - Runs matching lint, build, test, and synth scripts from the current `package.json` in that order
+  - Prompts with numbered choices for multiple matches; Enter selects the exact match when available
+  - Use `npmrun -d` to accept exact defaults without prompting, or `npmrun --help` for usage
+  - Requires Bash, `jq`, and `npm`; add this repository to `PATH` to invoke `npmrun` directly
 - awscp.py
   - Copies a source AWS credentials profile to a target profile of a different name
 
