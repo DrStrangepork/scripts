@@ -35,8 +35,16 @@ teardown() {
   run "$SCRIPT" <<< ''
 
   assert_success
-  assert_output --partial 'Option [synth]:'
+  assert_output --partial 'Option(s) [synth]:'
   [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest\nsynth' ]
+}
+
+@test "runs multiple selected scripts for an ambiguous stage" {
+  run "$SCRIPT" synth <<< '2 3'
+
+  assert_success
+  assert_output --partial 'Option(s) [synth]:'
+  [ "$(cat "$NPMRUN_LOG")" = $'synth:cluster\nsynth:pb' ]
 }
 
 @test "uses exact matches without prompting with -d" {
@@ -45,6 +53,31 @@ teardown() {
   assert_success
   refute_output --partial 'choose a script'
   [ "$(cat "$NPMRUN_LOG")" = $'lint\nbuild\ntest\nsynth' ]
+}
+
+@test "runs only the selected stage" {
+  run "$SCRIPT" build
+
+  assert_success
+  [ "$(cat "$NPMRUN_LOG")" = 'build' ]
+}
+
+@test "runs multiple selected stages in order and prompts for matching scripts" {
+  run "$SCRIPT" synth build <<< '2'
+
+  assert_success
+  assert_output --partial '1) synth'
+  assert_output --partial '2) synth:cluster'
+  assert_output --partial '3) synth:pb'
+  [ "$(cat "$NPMRUN_LOG")" = $'build\nsynth:cluster' ]
+}
+
+@test "rejects an invalid stage" {
+  run "$SCRIPT" deploy
+
+  assert_failure
+  assert_output --partial 'Usage: npmrun'
+  [ ! -e "$NPMRUN_LOG" ]
 }
 
 @test "skips ambiguous stages without an exact match with -d" {
@@ -129,5 +162,6 @@ teardown() {
 
   assert_success
   assert_output --partial 'Usage: npmrun'
+  assert_output --partial 'lint|build|test|synth'
   assert_output --partial '-d  Use exact matches without prompting'
 }

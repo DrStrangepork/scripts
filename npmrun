@@ -1,20 +1,31 @@
 #!/usr/bin/env bash
 
 npmrun() {
-    local scripts stage matches selected default result use_defaults usage
+    local scripts stage matches selected default result use_defaults usage selection choice
+    local -a selected_stages=() selected_scripts=() choices=()
     result=0
     use_defaults=0
-    usage=$'Usage: npmrun [-d | -h | --help]\n  -d  Use exact matches without prompting; skip ambiguous stages without an exact match\n  -h, --help  Show this help'
+    usage=$'Usage: npmrun [-d] [lint|build|test|synth ...]\n  -d  Use exact matches without prompting; skip ambiguous stages without an exact match\n  -h, --help  Show this help'
 
-    if [[ $# -eq 1 && ( "$1" == "-h" || "$1" == "--help" ) ]]; then
-        printf '%s\n' "$usage"
-        return 0
-    elif [[ $# -eq 1 && "$1" == "-d" ]]; then
-        use_defaults=1
-    elif [[ $# -ne 0 ]]; then
-        printf '%s\n' "$usage" >&2
-        return 1
-    fi
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -h|--help)
+                printf '%s\n' "$usage"
+                return 0
+                ;;
+            -d)
+                use_defaults=1
+                ;;
+            lint|build|test|synth)
+                selected_stages+=("$1")
+                ;;
+            *)
+                printf '%s\n' "$usage" >&2
+                return 1
+                ;;
+        esac
+        shift
+    done
     if [[ ! -f package.json ]]; then
         echo "npmrun: package.json not found in the current directory" >&2
         return 1
@@ -26,6 +37,12 @@ npmrun() {
     ' package.json) || return 1
 
     for stage in lint build test synth; do
+        if [[ ${#selected_stages[@]} -gt 0 ]]; then
+            case " ${selected_stages[*]} " in
+                *" $stage "*) ;;
+                *) continue ;;
+            esac
+        fi
         matches=$(jq -r --arg stage "$stage" '
             keys[] | select(ascii_downcase | contains($stage))
         ' <<< "$scripts") || return 1
@@ -35,7 +52,7 @@ npmrun() {
             result=1
             continue
         fi
-        selected="$matches"
+        selected_scripts=("$matches")
         if [[ "$matches" == *$'\n'* ]]; then
             default=$(jq -r --arg stage "$stage" \
                 'if has($stage) then $stage else "" end' <<< "$scripts") || return 1
@@ -44,38 +61,54 @@ npmrun() {
                     echo "npmrun: no exact match for $stage; skipping" >&2
                     continue
                 fi
-                selected="$default"
+                selected_scripts=("$default")
             else
                 printf 'npmrun: choose a script for %s:\n' "$stage"
                 printf '%s\n' "$matches" | awk '{printf "  %d) %s\n", NR, $0}'
                 if [[ -n "$default" ]]; then
-                    printf 'Option [%s]: ' "$default"
+                    printf 'Option(s) [%s]: ' "$default"
                 else
-                    printf 'Option: '
+                    printf 'Option(s): '
                 fi
-                if ! IFS= read -r selected; then
+                if ! IFS= read -r selection; then
                     echo "npmrun: no script selected for $stage" >&2
                     return 1
                 fi
-                if [[ -z "$selected" ]]; then
-                    selected="$default"
-                elif [[ "$selected" =~ ^[1-9][0-9]*$ ]]; then
-                    selected=$(printf '%s\n' "$matches" | awk -v choice="$selected" 'NR == choice {print; exit}')
+                if [[ -z "$selection" ]]; then
+                    if [[ -z "$default" ]]; then
+                        echo "npmrun: invalid selection" >&2
+                        return 1
+                    fi
+                    selected_scripts=("$default")
                 else
-                    echo "npmrun: invalid selection: $selected" >&2
-                    return 1
-                fi
-                if [[ -z "$selected" ]]; then
-                    echo "npmrun: invalid selection" >&2
-                    return 1
+                    read -r -a choices <<< "$selection"
+                    selected_scripts=()
+                    for choice in "${choices[@]}"; do
+                        if [[ ! "$choice" =~ ^[1-9][0-9]*$ ]]; then
+                            echo "npmrun: invalid selection: $selection" >&2
+                            return 1
+                        fi
+                        selected=$(printf '%s\n' "$matches" | awk -v choice="$choice" 'NR == choice {print; exit}')
+                        if [[ -z "$selected" ]]; then
+                            echo "npmrun: invalid selection: $selection" >&2
+                            return 1
+                        fi
+                        selected_scripts+=("$selected")
+                    done
+                    if [[ ${#selected_scripts[@]} -eq 0 ]]; then
+                        echo "npmrun: invalid selection: $selection" >&2
+                        return 1
+                    fi
                 fi
             fi
         fi
-        echo "npm run $selected"
-        if ! npm run "$selected"; then
-            echo "npmrun: script failed: $selected" >&2
-            result=1
-        fi
+        for selected in "${selected_scripts[@]}"; do
+            echo "npm run $selected"
+            if ! npm run "$selected"; then
+                echo "npmrun: script failed: $selected" >&2
+                result=1
+            fi
+        done
     done
     return "$result"
 }
