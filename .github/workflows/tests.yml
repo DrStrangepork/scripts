@@ -1,0 +1,53 @@
+name: Tests
+
+on:
+  push:
+    paths:
+      - "**/*.sh"
+      - "**/*.py"
+      - "**/*.bats"
+      - "**/*.bash"
+      - "npmrun"
+      - ".github/workflows/tests.yml"
+  pull_request:
+    paths:
+      - "**/*.sh"
+      - "**/*.py"
+      - "**/*.bats"
+      - "**/*.bash"
+      - "npmrun"
+      - ".github/workflows/tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Check Python syntax
+        run: python -m compileall -q *.py
+
+  bats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bats jq nmap xsltproc
+          aws --version
+      - name: Run Bats tests
+        run: |
+          export PATH="$GITHUB_WORKSPACE:$PATH"
+          bats test/*.bats

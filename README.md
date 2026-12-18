@@ -1,4 +1,4 @@
-# scripts [![Build Status](https://travis-ci.org/DrStrangepork/scripts.svg?branch=master)](https://travis-ci.org/DrStrangepork/scripts)
+# scripts [![Build Status](https://github.com/DrStrangepork/scripts/actions/workflows/tests.yml/badge.svg)](https://github.com/DrStrangepork/scripts/actions/workflows/tests.yml)
 
 Helpful scripts I've written for various reasons
 
@@ -50,4 +50,5 @@ Simple instructions for testing:
 
 1. `git clone` the repo
 1. Install Bats with Homebrew: `brew install bats-core`
-1. `./test.sh`
+1. Install the test prerequisites: AWS CLI, `jq`, `nmap`, and `xsltproc`
+1. Add the repository to `PATH` and run `bats test/*.bats`
