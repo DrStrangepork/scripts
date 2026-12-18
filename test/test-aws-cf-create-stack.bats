@@ -1,7 +1,6 @@
-#!./libs/bats/bin/bats
+#!/usr/bin/env bats
 
-load 'libs/bats-support/load'
-load 'libs/bats-assert/load'
+load 'test_helper'
 
 scr='aws-cf-create-stack.sh'
 
@@ -23,7 +22,7 @@ scr='aws-cf-create-stack.sh'
 }
 
 @test "Should print help if an unrecognized option is used, and exit unsuccessfully" {
-  run $scr -imaginary-command
+  run $scr -w
 
   assert_failure
   assert_line --partial "Usage:"

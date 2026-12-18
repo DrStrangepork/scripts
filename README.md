@@ -49,5 +49,5 @@ Helpful scripts I've written for various reasons
 Simple instructions for testing:
 
 1. `git clone` the repo
-1. `git submodule update --init --recursive`
+1. Install Bats with Homebrew: `brew install bats-core`
 1. `./test.sh`
