@@ -46,6 +46,24 @@ teardown() {
   [ "$(cat "$NPMRUN_LOG")" = $'synth:cluster\nsynth:pb' ]
 }
 
+@test "runs all matching scripts when choosing a" {
+  run "$SCRIPT" synth <<< 'a'
+
+  assert_success
+  assert_output --partial 'a) all'
+  [ "$(cat "$NPMRUN_LOG")" = $'synth\nsynth:cluster\nsynth:pb' ]
+}
+
+@test "runs all matches without an exact match and continues after failure" {
+  printf '%s\n' '{"scripts":{"synth:cluster":"","synth:pb":""}}' > package.json
+  export NPMRUN_FAIL=synth:cluster
+  run "$SCRIPT" synth <<< 'all'
+
+  assert_failure
+  assert_output --partial 'script failed: synth:cluster'
+  [ "$(cat "$NPMRUN_LOG")" = $'synth:cluster\nsynth:pb' ]
+}
+
 @test "uses exact matches without prompting with -d" {
   run "$SCRIPT" -d </dev/null
 

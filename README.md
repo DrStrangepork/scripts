@@ -38,7 +38,7 @@ Helpful scripts I've written for various reasons
 - npmrun
   - Runs matching lint, build, test, and synth scripts from the current `package.json` in that order
   - Pass one or more stage names (for example, `npmrun build test`) to run only those stages
-  - Prompts with numbered choices for multiple matches; enter space-separated numbers to run multiple scripts, or press Enter to select the exact match when available
+  - Prompts with numbered choices for multiple matches; enter space-separated numbers to run multiple scripts, `a` or `all` to run every match, or press Enter to select the exact match when available
   - Use `npmrun -d [stage ...]` to accept exact defaults without prompting, or `npmrun --help` for usage
   - Requires Bash, `jq`, and `npm`; add this repository to `PATH` to invoke `npmrun` directly
 - awscp.py

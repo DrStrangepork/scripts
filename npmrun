@@ -65,6 +65,7 @@ npmrun() {
             else
                 printf 'npmrun: choose a script for %s:\n' "$stage"
                 printf '%s\n' "$matches" | awk '{printf "  %d) %s\n", NR, $0}'
+                printf '  a) all\n'
                 if [[ -n "$default" ]]; then
                     printf 'Option(s) [%s]: ' "$default"
                 else
@@ -80,6 +81,11 @@ npmrun() {
                         return 1
                     fi
                     selected_scripts=("$default")
+                elif [[ "$selection" == "a" || "$selection" == "all" ]]; then
+                    selected_scripts=()
+                    while IFS= read -r selected; do
+                        selected_scripts+=("$selected")
+                    done <<< "$matches"
                 else
                     read -r -a choices <<< "$selection"
                     selected_scripts=()
