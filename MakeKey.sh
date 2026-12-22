@@ -8,18 +8,20 @@ ORG="TransPerfect"
 
 
 usage() {
-  echo "Usage: MakeKey [-d DOMAIN [-p 'PASSWORD']] [-q] [-o] [-x] [-v] [-z] [-V] [-h] [-H]
-Creates Standard SSL Certificate files for entered domainname
-  -d DOMAIN   = domain for the cert
-  -p PASSWORD = challenge phrase (must be wrapped in single quotes)
-  -q          = quick (auto-generated challenge phrase)
-  -o          = overwrite existing certificate files
-  -x          = create a Standard Extended Validation SSL Certificate
-  -v          = verbose (prints instructions inline)
-  -z          = zip certificate files into <DOMAIN>.zip
-  -V          = prints version and exits
-  -h          = help
-  -H          = extended help"
+  sed 's/^ *://' <<-EOF
+  :Usage: MakeKey [-d DOMAIN [-p 'PASSWORD']] [-q] [-o] [-x] [-v] [-z] [-V] [-h] [-H]
+  :Creates Standard SSL Certificate files for entered domainname
+  :  -d DOMAIN   = domain for the cert
+  :  -p PASSWORD = challenge phrase (must be wrapped in single quotes)
+  :  -q          = quick (auto-generated challenge phrase)
+  :  -o          = overwrite existing certificate files
+  :  -x          = create a Standard Extended Validation SSL Certificate
+  :  -v          = verbose (prints instructions inline)
+  :  -z          = zip certificate files into <DOMAIN>.zip
+  :  -V          = prints version and exits
+  :  -h          = help
+  :  -H          = extended help
+EOF
 }
 
 Help() {

@@ -3,17 +3,24 @@
 # shellcheck source=lib/shell-utils.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
 
+usage() {
+  sed 's/^ *://' <<-EOF
+  :Usage: npmrun [-d] [lint|build|test|synth ...]
+  :  -d  Use exact matches without prompting; skip ambiguous stages without an exact match
+  :  -h, --help  Show this help
+EOF
+}
+
 npmrun() {
-    local scripts stage matches selected default result use_defaults usage selection choice
+    local scripts stage matches selected default result use_defaults selection choice
     local -a selected_stages=() selected_scripts=() choices=()
     result=0
     use_defaults=0
-    usage=$'Usage: npmrun [-d] [lint|build|test|synth ...]\n  -d  Use exact matches without prompting; skip ambiguous stages without an exact match\n  -h, --help  Show this help'
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
             -h|--help)
-                printf '%s\n' "$usage"
+                usage
                 return 0
                 ;;
             -d)
@@ -23,7 +30,7 @@ npmrun() {
                 selected_stages+=("$1")
                 ;;
             *)
-                printf '%s\n' "$usage" >&2
+                usage >&2
                 return 1
                 ;;
         esac

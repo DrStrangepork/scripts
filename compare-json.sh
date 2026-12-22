@@ -8,20 +8,21 @@ DIFF=false
 
 
 usage() {
-  echo \
-"$(basename "${BASH_SOURCE[0]}")
-Usage:  Compares the contents of two JSON files, and the results are displayed in
-        vimdiff (or diff if vimdiff not available).
-Example:  $(basename ${BASH_SOURCE[0]}) -s SOURCE -t TARGET [-c] [-d] [-u]
-Required: -s SOURCE -t TARGET
-Options:
-  -s SOURCE     first JSON file
-  -t TARGET     second JSON file
-  -c            cleanup /tmp/ files
-  -d            run diff, not vimdiff
-  -u            if updates were made to either file, save the original to
-                  <filename>.sav and copy the updated version to <filename>
-  -h            help"
+  e_bold "$(basename "${BASH_SOURCE[0]}")" 2>&1
+  sed 's/^ *://' <<-EOF
+  :Usage:  Compares the contents of two JSON files, and the results are displayed in
+  :        vimdiff (or diff if vimdiff not available).
+  :Example:  $(basename ${BASH_SOURCE[0]}) -s SOURCE -t TARGET [-c] [-d] [-u]
+  :Required: -s SOURCE -t TARGET
+  :Options:
+  :  -s SOURCE     first JSON file
+  :  -t TARGET     second JSON file
+  :  -c            cleanup /tmp/ files
+  :  -d            run diff, not vimdiff
+  :  -u            if updates were made to either file, save the original to
+  :                  <filename>.sav and copy the updated version to <filename>
+  :  -h            help
+EOF
 }
 
 

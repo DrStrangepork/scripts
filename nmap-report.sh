@@ -5,15 +5,16 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" 
 
 
 usage() {
-  echo \
-"$(basename "${BASH_SOURCE[0]}")
-Usage:  Performs a port scan on a given target and saves an HTML report
-        to ./nmap-report.html
-Example:  $(basename ${BASH_SOURCE[0]}) -t 192.168.1.0/24
-Required: -t TARGET
-Options:
-  -t TARGET   name of TARGET
-  -h            help"
+  e_bold "$(basename "${BASH_SOURCE[0]}")" 2>&1
+  sed 's/^ *://' <<-EOF
+  :Usage:  Performs a port scan on a given target and saves an HTML report
+  :        to ./nmap-report.html
+  :Example:  $(basename ${BASH_SOURCE[0]}) -t 192.168.1.0/24
+  :Required: -t TARGET
+  :Options:
+  :  -t TARGET   name of TARGET
+  :  -h            help
+EOF
 }
 
 

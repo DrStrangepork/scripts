@@ -9,17 +9,18 @@ regions=${AWS_DEFAULT_REGION:-us-east-1}
 
 
 usage() {
-  echo \
-"$(basename "${BASH_SOURCE[0]}")
-Usage:  Deletes CloudFormation stack STACKNAME from region(s) REGION[,REGION,...]
-Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-east-1,us-west2
-Required: -s STACKNAME
-Options:
-  -s STACKNAME  name of stack
-  -p            AWS profile (default: AWS_DEFAULT_PROFILE or \"none\")
-  -r            comma-delimited list of regions
-                  (default: AWS_DEFAULT_REGION or us-east-1; \"all\" = all)
-  -h            help"
+  e_bold "$(basename "${BASH_SOURCE[0]}")" 2>&1
+  sed 's/^ *://' <<-EOF
+  :Usage:  Deletes CloudFormation stack STACKNAME from region(s) REGION[,REGION,...]
+  :Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-east-1,us-west2
+  :Required: -s STACKNAME
+  :Options:
+  :  -s STACKNAME  name of stack
+  :  -p            AWS profile (default: AWS_DEFAULT_PROFILE or "none")
+  :  -r            comma-delimited list of regions
+  :                  (default: AWS_DEFAULT_REGION or us-east-1; "all" = all)
+  :  -h            help
+EOF
 }
 
 

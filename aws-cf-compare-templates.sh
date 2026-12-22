@@ -11,23 +11,24 @@ DIFF=false
 
 
 usage() {
-  echo \
-"$(basename "${BASH_SOURCE[0]}")
-Usage:  Downloads the CloudFormation template of STACKNAME and compares it to
-        the contents of TEMPLATE, and the results are displayed in
-        vimdiff (or diff if vimdiff not available).
-Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-west2 -t svc.json
-Required: -s STACKNAME -t TEMPLATE
-Options:
-  -s STACKNAME  name of stack
-  -t TEMPLATE   name of template
-  -c            cleanup /tmp/ files
-  -d            run diff, not vimdiff
-  -u            if updates were made to either file, save the original to
-                  <filename>.sav and copy the updated version to <filename>
-  -p            AWS profile (default: AWS_DEFAULT_PROFILE or \"none\")
-  -r            region (default: AWS_DEFAULT_REGION or us-east-1)
-  -h            help"
+  e_bold "$(basename "${BASH_SOURCE[0]}")" 2>&1
+  sed 's/^ *://' <<-EOF
+  :Usage:  Downloads the CloudFormation template of STACKNAME and compares it to
+  :        the contents of TEMPLATE, and the results are displayed in
+  :        vimdiff (or diff if vimdiff not available).
+  :Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-west2 -t svc.json
+  :Required: -s STACKNAME -t TEMPLATE
+  :Options:
+  :  -s STACKNAME  name of stack
+  :  -t TEMPLATE   name of template
+  :  -c            cleanup /tmp/ files
+  :  -d            run diff, not vimdiff
+  :  -u            if updates were made to either file, save the original to
+  :                  <filename>.sav and copy the updated version to <filename>
+  :  -p            AWS profile (default: AWS_DEFAULT_PROFILE or "none")
+  :  -r            region (default: AWS_DEFAULT_REGION or us-east-1)
+  :  -h            help
+EOF
 }
 
 

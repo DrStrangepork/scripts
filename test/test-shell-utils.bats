@@ -156,6 +156,40 @@ for term, no_color, styled in [
     done
 }
 
+@test "terminal help bolds only the leading script name and respects NO_COLOR" {
+    run python3 -c '
+import os
+from pathlib import Path
+import pty
+import subprocess
+
+root = Path(os.environ["SCRIPTS_ROOT"])
+scripts = sorted(root.glob("aws-*.sh")) + [
+    root / "compare-json.sh", root / "nmap-report.sh",
+]
+for script in scripts:
+    for no_color in ("", "1"):
+        master, slave = pty.openpty()
+        env = dict(os.environ, TERM="xterm", NO_COLOR=no_color)
+        process = subprocess.run(
+            ["bash", str(script), "-h"],
+            stdout=slave, stderr=subprocess.PIPE, env=env, check=True,
+        )
+        output = os.read(master, 4096)
+        os.close(slave)
+        os.close(master)
+        lines = output.splitlines()
+        name = script.name.encode()
+        expected = name if no_color else b"\x1b[1m" + name + b"\x1b[0m"
+        assert lines[0] == expected, (script, lines[0])
+        assert all(b"\x1b" not in line for line in lines[1:]), (script, output)
+        assert any(line.startswith(b"Example:") for line in lines), script
+        assert process.stderr == b"", (script, process.stderr)
+'
+
+    assert_success
+}
+
 @test "CloudFormation command diagnostics move to stderr without changing results or arguments" {
     cd "$BATS_TEST_TMPDIR"
     run bash -c '

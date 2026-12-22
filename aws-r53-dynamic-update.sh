@@ -46,24 +46,25 @@ function handle_err()
 
 
 usage() {
-  echo \
-"$(basename "${BASH_SOURCE[0]}")
-Usage:  Automatically updates a record set in AWS Route 53 whenever ISP
-        provider DHCP address changes
-Example:  $(basename ${BASH_SOURCE[0]}) -r host.example.com -z Z15KQT7M7VECQE
-Required: -r RECORDSET -z ZONEID
-Options:
-  -r RECORDSET  FQDN of the host to check
-  -z ZONEID     Hosted zone ID
-  -c COMMENT    Change comment (default: \"Auto updating @ $(date)\")
-  -i IPPROVIDER URL of IP dection service (default: https://wtfismyip.com/text)
-                    Ex. http://ifconfig.me/ip, https://icanhasip.com/
-  -l LOGFILE    Output log (default: LOGFILE=\"~/update-route53.log\")
-  -s IPFILE     IP state file (default: \"~/update-route53.ip\")
-  -t TTL        Time to live (TTL) (default: 300s)
-  -v            verbose
-  -p PROFILE    AWS profile (default: AWS_DEFAULT_PROFILE or \"none\")
-  -h            help"
+  e_bold "$(basename "${BASH_SOURCE[0]}")" 2>&1
+  sed 's/^ *://' <<-EOF
+  :Usage:  Automatically updates a record set in AWS Route 53 whenever ISP
+  :        provider DHCP address changes
+  :Example:  $(basename ${BASH_SOURCE[0]}) -r host.example.com -z Z15KQT7M7VECQE
+  :Required: -r RECORDSET -z ZONEID
+  :Options:
+  :  -r RECORDSET  FQDN of the host to check
+  :  -z ZONEID     Hosted zone ID
+  :  -c COMMENT    Change comment (default: "Auto updating @ $(date)")
+  :  -i IPPROVIDER URL of IP dection service (default: https://wtfismyip.com/text)
+  :                    Ex. http://ifconfig.me/ip, https://icanhasip.com/
+  :  -l LOGFILE    Output log (default: LOGFILE="~/update-route53.log")
+  :  -s IPFILE     IP state file (default: "~/update-route53.ip")
+  :  -t TTL        Time to live (TTL) (default: 300s)
+  :  -v            verbose
+  :  -p PROFILE    AWS profile (default: AWS_DEFAULT_PROFILE or "none")
+  :  -h            help
+EOF
 }
 
 

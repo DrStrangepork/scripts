@@ -9,17 +9,18 @@ region=${AWS_DEFAULT_REGION:-us-east-1}
 
 
 usage() {
-  echo \
-"$(basename "${BASH_SOURCE[0]}")
-Usage:  Returns the date of the most recent update to the CloudFormation
-        template of STACKNAME (date is in UTC)
-Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-west-2
-Required: -s STACKNAME
-Options:
-  -s STACKNAME  name of stack
-  -p            AWS profile (default: AWS_DEFAULT_PROFILE or \"none\")
-  -r            region (default: AWS_DEFAULT_REGION or us-east-1)
-  -h            help"
+  e_bold "$(basename "${BASH_SOURCE[0]}")" 2>&1
+  sed 's/^ *://' <<-EOF
+  :Usage:  Returns the date of the most recent update to the CloudFormation
+  :        template of STACKNAME (date is in UTC)
+  :Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-west-2
+  :Required: -s STACKNAME
+  :Options:
+  :  -s STACKNAME  name of stack
+  :  -p            AWS profile (default: AWS_DEFAULT_PROFILE or "none")
+  :  -r            region (default: AWS_DEFAULT_REGION or us-east-1)
+  :  -h            help
+EOF
 }
 
 

@@ -11,19 +11,20 @@ cnt=0
 
 
 usage() {
-  echo \
-"$(basename "${BASH_SOURCE[0]}")
-Usage:  Deletes available EC2 volumes
-Example:  $(basename ${BASH_SOURCE[0]}) -v vol-12345678,vol-12345679
-Required: -v or -d (one required but not both)
-Options:
-  -d YYYY-MM-DD  deletes all volumes with CreateTime prior to YYYY-MM-DD
-  -v VolumeId[,VolumeId,..]   deletes given volumes
-  -t            volume-type   (gp2|io1|standard) (default: all)
-  -q            quiet (no output)
-  -p            AWS profile (default: AWS_DEFAULT_PROFILE or \"none\")
-  -r            region (default: AWS_DEFAULT_REGION or us-east-1)
-  -h            help"
+  e_bold "$(basename "${BASH_SOURCE[0]}")" 2>&1
+  sed 's/^ *://' <<-EOF
+  :Usage:  Deletes available EC2 volumes
+  :Example:  $(basename ${BASH_SOURCE[0]}) -v vol-12345678,vol-12345679
+  :Required: -v or -d (one required but not both)
+  :Options:
+  :  -d YYYY-MM-DD  deletes all volumes with CreateTime prior to YYYY-MM-DD
+  :  -v VolumeId[,VolumeId,..]   deletes given volumes
+  :  -t            volume-type   (gp2|io1|standard) (default: all)
+  :  -q            quiet (no output)
+  :  -p            AWS profile (default: AWS_DEFAULT_PROFILE or "none")
+  :  -r            region (default: AWS_DEFAULT_REGION or us-east-1)
+  :  -h            help
+EOF
 }
 
 

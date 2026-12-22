@@ -11,21 +11,22 @@ param_args=()
 
 
 usage() {
-  echo \
-"$(basename "${BASH_SOURCE[0]}")
-Usage:  Updates CloudFormation stack STACKNAME in region(s) REGION[,REGION,...]
-        with template TEMPLATE
-Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-east-1,us-west2 -t svc.json -g Environment=dev -P Service=svc
-Required: -s STACKNAME -t TEMPLATE
-Options:
-  -s STACKNAME  name of stack
-  -t TEMPLATE   name of template (MUST end in \".json\")
-  -g TAG        stack tag in KEY=VALUE format; repeat for multiple tags
-  -P PARAM      stack parameter in KEY=VALUE format; repeat for multiple params
-  -p            AWS profile (default: AWS_DEFAULT_PROFILE or \"none\")
-  -r            comma-delimited list of regions
-                  (default: AWS_DEFAULT_REGION or us-east-1; \"all\" = all)
-  -h            help"
+  e_bold "$(basename "${BASH_SOURCE[0]}")" 2>&1
+  sed 's/^ *://' <<-EOF
+  :Usage:  Updates CloudFormation stack STACKNAME in region(s) REGION[,REGION,...]
+  :        with template TEMPLATE
+  :Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-east-1,us-west2 -t svc.json -g Environment=dev -P Service=svc
+  :Required: -s STACKNAME -t TEMPLATE
+  :Options:
+  :  -s STACKNAME  name of stack
+  :  -t TEMPLATE   name of template (MUST end in ".json")
+  :  -g TAG        stack tag in KEY=VALUE format; repeat for multiple tags
+  :  -P PARAM      stack parameter in KEY=VALUE format; repeat for multiple params
+  :  -p            AWS profile (default: AWS_DEFAULT_PROFILE or "none")
+  :  -r            comma-delimited list of regions
+  :                  (default: AWS_DEFAULT_REGION or us-east-1; "all" = all)
+  :  -h            help
+EOF
 }
 
 

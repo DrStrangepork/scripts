@@ -7,18 +7,19 @@ profile=${AWS_DEFAULT_PROFILE:-none}
 
 
 usage() {
-  echo \
-"$(basename "${BASH_SOURCE[0]}")
-Usage:  Performs a syntax check on TEMPLATE(s) based on extension (.json/.yml/.yaml),
-        and if it passes uploads it
-        to s3://\${bucket}/tmp/ and performs a CloudFormation validation on it.
-Example:  $(basename ${BASH_SOURCE[0]}) -b S3BUCKET -t TEMPLATE[,TEMPLATE,...]
-Required: -b S3BUCKET -t TEMPLATE
-Options:
-  -b S3BUCKET   name of S3 bucket (must start with 's3://')
-  -t TEMPLATE   comma-delimited list of templates
-  -p            AWS profile (default: AWS_DEFAULT_PROFILE or \"none\")
-  -h            help"
+  e_bold "$(basename "${BASH_SOURCE[0]}")" 2>&1
+  sed 's/^ *://' <<-EOF
+  :Usage:  Performs a syntax check on TEMPLATE(s) based on extension (.json/.yml/.yaml),
+  :        and if it passes uploads it
+  :        to s3://\${bucket}/tmp/ and performs a CloudFormation validation on it.
+  :Example:  $(basename ${BASH_SOURCE[0]}) -b S3BUCKET -t TEMPLATE[,TEMPLATE,...]
+  :Required: -b S3BUCKET -t TEMPLATE
+  :Options:
+  :  -b S3BUCKET   name of S3 bucket (must start with 's3://')
+  :  -t TEMPLATE   comma-delimited list of templates
+  :  -p            AWS profile (default: AWS_DEFAULT_PROFILE or "none")
+  :  -h            help
+EOF
 }
 
 

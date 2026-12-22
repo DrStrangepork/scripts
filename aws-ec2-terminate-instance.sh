@@ -10,19 +10,20 @@ FORCE=false
 
 
 usage() {
-  echo \
-"$(basename "${BASH_SOURCE[0]}")
-Usage:  Deletes EC2 instance based on lookup of InstanceId or PublicDnsName,
-        and deletes its rootDeviceName volume
-Example:  $(basename ${BASH_SOURCE[0]}) -i i-12345678 -r us-east-1
-Required: -i or -d (one required but not both)
-Options:
-  -d PublicDnsName[,PublicDnsName,..]   PublicDnsName(s)
-  -i InstanceId[,InstanceId,..]         InstanceId(s)
-  -f            force (disable termination protection)
-  -p            AWS profile (default: AWS_DEFAULT_PROFILE or \"none\")
-  -r            region (default: AWS_DEFAULT_REGION or us-east-1)
-  -h            help"
+  e_bold "$(basename "${BASH_SOURCE[0]}")" 2>&1
+  sed 's/^ *://' <<-EOF
+  :Usage:  Deletes EC2 instance based on lookup of InstanceId or PublicDnsName,
+  :        and deletes its rootDeviceName volume
+  :Example:  $(basename ${BASH_SOURCE[0]}) -i i-12345678 -r us-east-1
+  :Required: -i or -d (one required but not both)
+  :Options:
+  :  -d PublicDnsName[,PublicDnsName,..]   PublicDnsName(s)
+  :  -i InstanceId[,InstanceId,..]         InstanceId(s)
+  :  -f            force (disable termination protection)
+  :  -p            AWS profile (default: AWS_DEFAULT_PROFILE or "none")
+  :  -r            region (default: AWS_DEFAULT_REGION or us-east-1)
+  :  -h            help
+EOF
 }
 
 
