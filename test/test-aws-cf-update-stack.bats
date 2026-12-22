@@ -39,14 +39,14 @@ scr='aws-cf-update-stack.sh'
   run $scr -s svc-stack -t svc.json -P invalidparam
 
   assert_failure
-  assert_line --partial "Error: invalid parameter - invalidparam"
+  assert_line --partial "[ERROR] invalid parameter - invalidparam"
 }
 
 @test "Should reject an invalid tag format" {
   run $scr -s svc-stack -t svc.json -g invalidtag
 
   assert_failure
-  assert_line --partial "Error: invalid tag - invalidtag"
+  assert_line --partial "[ERROR] invalid tag - invalidtag"
 }
 
 

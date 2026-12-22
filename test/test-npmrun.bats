@@ -79,6 +79,15 @@ teardown() {
   [ "$(cat "$NPMRUN_LOG")" = 'build' ]
 }
 
+@test "writes command diagnostics to stderr without changing npm invocation" {
+  run bash -c '"$1" build >result.out 2>diagnostics.out' _ "$SCRIPT"
+
+  assert_success
+  [ ! -s result.out ]
+  [ "$(cat diagnostics.out)" = '-> npm run build' ]
+  [ "$(cat "$NPMRUN_LOG")" = 'build' ]
+}
+
 @test "runs multiple selected stages in order and prompts for matching scripts" {
   run "$SCRIPT" synth build <<< '2'
 

@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 AWSRegs="ap-northeast-1 ap-northeast-2 ap-south-1 ap-southeast-1 ap-southeast-2 ca-central-1 eu-central-1 eu-west-1 eu-west-2 eu-west-3 sa-east-1 us-east-1 us-east-2 us-west-1 us-west-2"
 profile=${AWS_DEFAULT_PROFILE:-none}
 regions=${AWS_DEFAULT_REGION:-us-east-1}
@@ -7,7 +11,7 @@ FORCE=false
 
 usage() {
   echo \
-"$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
+"$(basename "${BASH_SOURCE[0]}")
 Usage:  Deletes EC2 instance based on lookup of InstanceId or PublicDnsName,
         and deletes its rootDeviceName volume
 Example:  $(basename ${BASH_SOURCE[0]}) -i i-12345678 -r us-east-1
@@ -29,7 +33,7 @@ if ! aws --version >/dev/null 2>&1; then
   missing_req=true
 fi
 if $missing_req; then
-  echo -e "Error: $prereq" >&2
+  e_error "$(printf '%b' "$prereq")"
   exit 1
 fi
 
@@ -38,24 +42,24 @@ fi
 while getopts ":d:fi:p:r:h" opt; do
   case $opt in
     d)  [ -n "$IIDs" ] && { usage; exit 1; }
-        echo -n "Looking up InstanceId's..."
+        e_arrow "Looking up InstanceId's..."
         while IFS=',' read -ra DNS; do
           for i in "${DNS[@]}"; do
             #if [[ ! "$i" =~ ec2-[0-9]+-[0-9]+-[0-9]+-[0-9]+\.compute-1\.amazonaws\.com$ && \
             #    ! "$i" =~ ec2-[0-9]+-[0-9]+-[0-9]+-[0-9]+\.[a-z][a-z]-[a-z]*-[1-2]\.compute\.amazonaws\.com$ ]]; then
             if [[ ! "$i" =~ ^ec2-[0-9]+-[0-9]+-[0-9]+-[0-9]+\.us-east-1\.compute\.amazonaws\.com$ ]]; then
-              echo "Invalid AWS Public DNS name: $i"
+              e_error "Invalid AWS Public DNS name: $i"
               exit 1
             fi
             IID=$(aws ec2 describe-instances --filters Name=dns-name,Values=$i --query 'Reservations[].Instances[].[InstanceId]' --output text)
             if [[ "$?" -ne "0" || -z "$IID" ]]; then
-              echo "No EC2 instance found with Public DNS name $i"
+              e_error "No EC2 instance found with Public DNS name $i"
               exit 1
             fi
             IIDs+="$IID "
           done
         done <<< "${OPTARG,,}"    # ${OPTARG,,} converts $OPTARG to all lowercase letters
-        echo "Done"
+        e_success "Done"
         ;;
     f)  FORCE=true
         ;;
@@ -63,7 +67,7 @@ while getopts ":d:fi:p:r:h" opt; do
         while IFS=',' read -ra IID; do
           for i in "${IID[@]}"; do
             if [[ ! "$i" =~ ^i-[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]$ ]]; then
-              echo "Invalid AWS Instance ID: $i"
+              e_error "Invalid AWS Instance ID: $i"
               exit 1
             fi
             IIDs+="$i "
@@ -83,8 +87,8 @@ while getopts ":d:fi:p:r:h" opt; do
             if [ $FOUND ]; then
                 regions+="$i "
             else
-              echo "Error: invalid region - $i" >&2
-              echo "Valid regions are: $AWSRegs" | fold -s >&2
+              e_error "invalid region - $i"
+              e_note "Valid regions are: $AWSRegs"
               exit 1
             fi
           done
@@ -92,7 +96,7 @@ while getopts ":d:fi:p:r:h" opt; do
         ;;
     h)  usage ; exit
         ;;
-    *)  echo "Error: invalid option -$OPTARG" >&2
+    *)  e_error "invalid option -$OPTARG"
         usage ; exit 1
         ;;
   esac
@@ -107,7 +111,7 @@ for reg in $regions; do
     # Disable termination protection
     if $FORCE; then
       if ! aws --profile $profile --region $reg ec2 modify-instance-attribute --instance-id $IID --no-disable-api-termination; then
-        echo " ** Failed to disable termination protection - $IID" >&2
+        e_error "Failed to disable termination protection - $IID"
         exit 1
       fi
     fi
@@ -115,12 +119,12 @@ for reg in $regions; do
     # Set "RootDeviceName" to "DeleteOnTermination"=="true"
     rootDN=$(aws --profile $profile --region $reg ec2 describe-instance-attribute --instance-id $IID --attribute rootDeviceName --query "RootDeviceName.Value" --output text)
     if ! aws --profile $profile --region $reg ec2 modify-instance-attribute --instance-id $IID --block-device-mappings "[{\"DeviceName\":\"${rootDN}\",\"Ebs\":{\"DeleteOnTermination\":true}}]"; then
-      echo " ** Failed to set \"DeviceName\": \"${rootDN}\" to \"DeleteOnTermination\":true  - $IID" >&2
+      e_error "Failed to set \"DeviceName\": \"${rootDN}\" to \"DeleteOnTermination\":true  - $IID"
       exit 1
     fi
     RES=$(aws --profile $profile --region $reg ec2 terminate-instances --instance-id $IID --query 'TerminatingInstances[].CurrentState.Name' --output text 2>/dev/null)
     if [[ "$?" -ne "0" || -z $RES ]]; then
-      echo "Termination failed - $IID" >&2
+      e_error "Termination failed - $IID"
       exit 1
     else
       echo $IID $RES

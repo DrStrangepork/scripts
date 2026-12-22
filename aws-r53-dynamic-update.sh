@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 profile=${AWS_DEFAULT_PROFILE:-none}
 IPPROVIDER=https://wtfismyip.com/text
 COMMENT="Auto updating @ $(date)"
@@ -34,7 +38,7 @@ function clean_up()
 
 function handle_err()
 {
-    echo Something broke
+    e_error "Something broke"
     clean_up
     exit 1
 }
@@ -43,7 +47,7 @@ function handle_err()
 
 usage() {
   echo \
-"$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
+"$(basename "${BASH_SOURCE[0]}")
 Usage:  Automatically updates a record set in AWS Route 53 whenever ISP
         provider DHCP address changes
 Example:  $(basename ${BASH_SOURCE[0]}) -r host.example.com -z Z15KQT7M7VECQE
@@ -70,7 +74,7 @@ if ! aws --version >/dev/null 2>&1; then
   missing_req=true
 fi
 if $missing_req; then
-  echo -e "Error: $prereq" >&2
+  e_error "$(printf '%b' "$prereq")"
   exit 1
 fi
 
@@ -98,7 +102,7 @@ while getopts ":c:i:l:p:r:s:t:vz:h" opt; do
         ;;
     h)  usage ; exit
         ;;
-    *)  echo "Error: invalid option -$OPTARG" >&2
+    *)  e_error "invalid option -$OPTARG"
         usage ; exit 1
         ;;
   esac
@@ -114,17 +118,17 @@ trap handle_err ERR
 IP=$(curl -sS $IPPROVIDER)
 
 if ! valid_ip $IP; then
-    echo "Invalid IP address: $IP" >> ${LOGFILE}
+    e_error "Invalid IP address: $IP" 2>> "$LOGFILE"
     exit 1
 fi
 
 # Check if the IP has changed
 [ ! -f "$IPFILE" ] && touch "$IPFILE"
 if grep -Fxq "$IP" "$IPFILE"; then
-    $VERBOSE && echo "IP is still $IP, exiting" | tee -a ${LOGFILE}
+    $VERBOSE && { e_note "IP is still $IP, exiting" 2>&1 | tee -a "$LOGFILE" >&2; }
     exit 0
 else
-    $VERBOSE && echo "IP has changed to $IP" >> ${LOGFILE}.tmp
+    $VERBOSE && e_note "IP has changed to $IP" 2>> "${LOGFILE}.tmp"
     TMPFILE=$(mktemp /tmp/temporary-file.XXXXXXXX)
     cat > ${TMPFILE} << EOF
 {

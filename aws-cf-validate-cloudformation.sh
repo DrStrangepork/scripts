@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
+
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 profile=${AWS_DEFAULT_PROFILE:-none}
 
 
 usage() {
   echo \
-"$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
+"$(basename "${BASH_SOURCE[0]}")
 Usage:  Performs a syntax check on TEMPLATE(s) based on extension (.json/.yml/.yaml),
         and if it passes uploads it
         to s3://\${bucket}/tmp/ and performs a CloudFormation validation on it.
@@ -25,26 +29,26 @@ validate_template_syntax() {
   case "$lower_template" in
     *.json)
       if ! jq --version >/dev/null 2>&1; then
-        echo "Error: Missing required tool for JSON validation: 'jq' from 'brew install jq'" >&2
+        e_error "Missing required tool for JSON validation: 'jq' from 'brew install jq'"
         exit 1
       fi
       jq '.' "$template" >/dev/null || {
-        echo " ** $template failed json validation"
+        e_error "$template failed json validation"
         exit 1
       }
       ;;
     *.yaml|*.yml)
       if ! yq --version >/dev/null 2>&1; then
-        echo "Error: Missing required tool for YAML validation: 'yq' from 'brew install yq'" >&2
+        e_error "Missing required tool for YAML validation: 'yq' from 'brew install yq'"
         exit 1
       fi
       yq eval '.' "$template" >/dev/null || {
-        echo " ** $template failed yaml validation"
+        e_error "$template failed yaml validation"
         exit 1
       }
       ;;
     *)
-      echo " ** $template has unsupported format; use .json, .yaml, or .yml"
+      e_error "$template has unsupported format; use .json, .yaml, or .yml"
       exit 1
       ;;
   esac
@@ -58,7 +62,7 @@ if ! aws --version >/dev/null 2>&1; then
   missing_req=true
 fi
 if $missing_req; then
-  echo -e "Error: $prereq" >&2
+  e_error "$(printf '%b' "$prereq")"
   exit 1
 fi
 
@@ -69,7 +73,7 @@ while getopts ":b:p:t:h" opt; do
     b)  S3=$(echo "$OPTARG" | tr '[:upper:]' '[:lower:]')
         # S3 must be 's3://' followed by a [a-z0-9]
         if ! expr "$S3" : '\(s3://[a-z0-9]\)' >/dev/null; then
-          echo "S3 bucket must begin with \"s3://\""
+          e_error "S3 bucket must begin with \"s3://\""
           exit 1
         fi
         # Append a '/' if missing
@@ -87,7 +91,7 @@ while getopts ":b:p:t:h" opt; do
         ;;
     h)  usage ; exit
         ;;
-    *)  echo "Error: invalid option -$OPTARG" >&2
+    *)  e_error "invalid option -$OPTARG"
         usage ; exit 1
         ;;
   esac
@@ -97,12 +101,12 @@ done
 
 ## MAIN
 for CFTemp in $TEMPLATES; do
-  [ ! -f $CFTemp ] && { echo " ** $CFTemp does not exit"; exit 1; }
+  [ ! -f $CFTemp ] && { e_error "$CFTemp does not exit"; exit 1; }
   validate_template_syntax "$CFTemp"
 done
 for CFTemp in $TEMPLATES; do
   aws --profile $profile s3 cp $CFTemp $S3 >/dev/null || exit
-  echo "Uploaded $CFTemp to ${URL}$(basename $CFTemp)"
+  e_success "Uploaded $CFTemp to ${URL}$(basename "$CFTemp")"
   aws --profile $profile cloudformation validate-template --template-url ${URL}$(basename $CFTemp) --output text
   echo ; echo
 done

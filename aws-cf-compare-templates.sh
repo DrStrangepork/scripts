@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 AWSRegs="ap-northeast-1 ap-northeast-2 ap-south-1 ap-southeast-1 ap-southeast-2 ca-central-1 eu-central-1 eu-west-1 eu-west-2 eu-west-3 sa-east-1 us-east-1 us-east-2 us-west-1 us-west-2"
 profile=${AWS_DEFAULT_PROFILE:-none}
 region=${AWS_DEFAULT_REGION:-us-east-1}
@@ -8,7 +12,7 @@ DIFF=false
 
 usage() {
   echo \
-"$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
+"$(basename "${BASH_SOURCE[0]}")
 Usage:  Downloads the CloudFormation template of STACKNAME and compares it to
         the contents of TEMPLATE, and the results are displayed in
         vimdiff (or diff if vimdiff not available).
@@ -42,7 +46,7 @@ if ! aws --version >/dev/null 2>&1; then
   missing_req=true
 fi
 if $missing_req; then
-  echo -e "Error: $prereq" >&2
+  e_error "$(printf '%b' "$prereq")"
   exit 1
 fi
 
@@ -62,15 +66,15 @@ while getopts ":cdp:r:s:t:uh" opt; do
           [ "$reg" == "$region" ] && FOUND=true
         done
         if [ ! $FOUND ]; then
-          echo "Error: invalid region - $reg" >&2
-          echo "Valid regions are: $AWSRegs" | fold -s >&2
+          e_error "invalid region - $reg"
+          e_note "Valid regions are: $AWSRegs"
           exit 1
         fi
         ;;
     s)  STKtmp=/tmp/$OPTARG--$region.liveCFtemplate.json
         STACK=$OPTARG.json
         if ! aws --profile $profile --region $region cloudformation get-template --stack-name $OPTARG --query 'TemplateBody' >$STACK.tmp; then
-          echo "Error: Failed to retrieve stack $OPTARG in region $region" >&2
+          e_error "Failed to retrieve stack $OPTARG in region $region"
           exit 1
         fi
         python -m json.tool $STACK.tmp > $STACK
@@ -80,10 +84,10 @@ while getopts ":cdp:r:s:t:uh" opt; do
     t)  TARGET=$OPTARG
         TRGtmp=/tmp/trg--$(basename $TARGET)
         if [[ ! -s $TARGET ]]; then
-          echo "Error: Missing file $TARGET" >&2
+          e_error "Missing file $TARGET"
           exit 1
         elif ! python -m json.tool $TARGET > $TRGtmp; then
-          echo "Error: $TARGET failed json validation" >&2
+          e_error "$TARGET failed json validation"
           exit 1
         fi
         ;;
@@ -91,7 +95,7 @@ while getopts ":cdp:r:s:t:uh" opt; do
         ;;
     h)  usage ; exit
         ;;
-    *)  echo "Error: invalid option -$OPTARG" >&2
+    *)  e_error "invalid option -$OPTARG"
         usage ; exit 1
         ;;
   esac
@@ -107,28 +111,28 @@ if ! diff $STKtmp $TRGtmp >/dev/null; then
     vimdiff $STKtmp $TRGtmp
     if [ $UPDATE ]; then
       if ! python -m json.tool $TRGtmp >/dev/null; then
-        echo "Error: $TRGtmp failed json validation" >&2
+        e_error "$TRGtmp failed json validation"
         exit 1
       elif ! diff $STKtmp $STACK >/dev/null; then
-        echo "Changes made to $STKtmp"
-        echo "Backing up $STACK to $STACK.sav"
+        e_note "Changes made to $STKtmp"
+        e_arrow "Backing up $STACK to $STACK.sav"
         mv $STACK $STACK.sav
-        echo "Copying $STKtmp to $STACK"
+        e_arrow "Copying $STKtmp to $STACK"
         cp $STKtmp $STACK
       else
-        echo "No updates made to $STKtmp"
+        e_note "No updates made to $STKtmp"
       fi
       if ! python -m json.tool $TRGtmp >/dev/null; then
-        echo "Error: $TRGtmp failed json validation" >&2
+        e_error "$TRGtmp failed json validation"
         exit 1
       elif ! diff $TRGtmp $TARGET >/dev/null; then
-        echo "Changes made to $TRGtmp"
-        echo "Backing up $TARGET to $TARGET.sav"
+        e_note "Changes made to $TRGtmp"
+        e_arrow "Backing up $TARGET to $TARGET.sav"
         mv $TARGET $TARGET.sav
-        echo "Copying $TRGtmp to $TARGET"
+        e_arrow "Copying $TRGtmp to $TARGET"
         cp $TRGtmp $TARGET
       else
-        echo "No updates made to $TRGtmp"
+        e_note "No updates made to $TRGtmp"
       fi
     fi
   fi

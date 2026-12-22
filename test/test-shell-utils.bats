@@ -4,6 +4,7 @@ load 'test_helper'
 
 setup() {
     export SHELL_UTILS="$BATS_TEST_DIRNAME/../lib/shell-utils.sh"
+    export SCRIPTS_ROOT="$BATS_TEST_DIRNAME/.."
 }
 
 @test "sourcing is silent and preserves shell options and traps under strict mode" {
@@ -141,4 +142,123 @@ for term, no_color, styled in [
 
     assert_success
     assert_output ''
+}
+
+@test "migrated scripts load their utility outside the repository and print plain help" {
+    cd "$BATS_TEST_TMPDIR"
+    for script in "$SCRIPTS_ROOT"/*.sh "$SCRIPTS_ROOT/npmrun"; do
+        [[ "${script##*/}" != git-commit-dates.sh ]] || continue
+        run bash -c '"$1" -h >help.out 2>help.err' _ "$script"
+        assert_success
+        grep -q 'Usage:' help.out
+        [ ! -s help.err ]
+        ! grep -q $'\033' help.out
+    done
+}
+
+@test "CloudFormation command diagnostics move to stderr without changing results or arguments" {
+    cd "$BATS_TEST_TMPDIR"
+    run bash -c '
+        aws() {
+            case "$*" in
+                --version) return 0 ;;
+                *describe-stacks*) [[ "$TARGET" != create ]] ;;
+                *)
+                    printf "%s\n" "$*" >args.out
+                    printf "{\"StackId\":\"example\"}\n"
+                    ;;
+            esac
+        }
+        export -f aws
+        for TARGET in create update delete; do
+            export TARGET
+            options=(-s example -p example -r us-east-1)
+            if [[ "$TARGET" != delete ]]; then
+                options+=(-t example.json -g Environment=dev -P Service=svc)
+            fi
+            "$SCRIPTS_ROOT/aws-cf-$TARGET-stack.sh" "${options[@]}" </dev/null >result.out 2>diagnostics.out || exit
+            [[ "$(cat result.out)" == "{\"StackId\":\"example\"}" ]] || exit 1
+            grep -q "^-> aws " diagnostics.out || exit
+            grep -q "cloudformation $TARGET-stack --stack-name example" args.out || exit
+            if [[ "$TARGET" != delete ]]; then
+                grep -q -- "--tags Key=Environment,Value=dev --parameters ParameterKey=Service,ParameterValue=svc" args.out || exit
+            fi
+        done
+    '
+
+    assert_success
+}
+
+@test "latest-update results stay on stdout and validation errors use stderr" {
+    cd "$BATS_TEST_TMPDIR"
+    run bash -c '
+        aws() {
+            [[ "$*" != --version ]] || return 0
+            printf "UPDATE_COMPLETE\t2026-12-22T21:00:00Z\n"
+        }
+        export -f aws
+        "$SCRIPTS_ROOT/aws-cf-latest-update.sh" -s example >result.out 2>diagnostics.out || exit
+        [[ "$(cat result.out)" == "Most recent update to stack example was UPDATE_COMPLETE at 2026-12-22T21:00:00Z" ]] || exit 1
+        [[ ! -s diagnostics.out ]] || exit 1
+        if "$SCRIPTS_ROOT/aws-cf-create-stack.sh" -s example -t example.json -g invalid >result.out 2>diagnostics.out; then
+            exit 1
+        else
+            [[ $? -eq 1 ]] || exit 1
+        fi
+        [[ ! -s result.out ]] || exit 1
+        grep -q "^\[ERROR\] invalid tag - invalid" diagnostics.out
+    '
+
+    assert_success
+}
+
+@test "volume deletion keeps quiet mode and uses shared progress otherwise" {
+    cd "$BATS_TEST_TMPDIR"
+    run bash -c '
+        aws() {
+            case "$*" in
+                *describe-volumes*) printf "vol-12345678\n" ;;
+                *) return 0 ;;
+            esac
+        }
+        export -f aws
+        "$SCRIPTS_ROOT/aws-ec2-volume-delete.sh" -v vol-12345678 -q >result.out 2>diagnostics.out
+        [[ ! -s result.out && ! -s diagnostics.out ]] || exit 1
+        "$SCRIPTS_ROOT/aws-ec2-volume-delete.sh" -v vol-12345678 >result.out 2>diagnostics.out
+        [[ ! -s result.out ]] || exit 1
+        grep -q "^\[OK\] vol-12345678 deleted:" diagnostics.out
+    '
+
+    assert_success
+}
+
+@test "GNU date prerequisite errors use the shared logger outside the repository" {
+    cd "$BATS_TEST_TMPDIR"
+    run bash -c '
+        date() { printf "BSD date\n"; }
+        export -f date
+        "$SCRIPTS_ROOT/git-commit-dates.sh" >result.out 2>diagnostics.out
+        result=$?
+        [[ "$result" -eq 1 && ! -s result.out ]] || exit 1
+        grep -q "^\[ERROR\] git-commit-dates.sh requires GNU" diagnostics.out
+    '
+
+    assert_success
+}
+
+@test "Route53 verbose diagnostics go to stderr and persist as plain log messages" {
+    cd "$BATS_TEST_TMPDIR"
+    run bash -c '
+        aws() { return 0; }
+        curl() { printf "192.0.2.1\n"; }
+        export -f aws curl
+        printf "192.0.2.1\n" >state.ip
+        "$SCRIPTS_ROOT/aws-r53-dynamic-update.sh" -r host.example.com -z example -v \
+            -s state.ip -l update.log >result.out 2>diagnostics.out || exit
+        [[ ! -s result.out ]] || exit 1
+        [[ "$(cat diagnostics.out)" == "[NOTE] IP is still 192.0.2.1, exiting" ]] || exit 1
+        cmp diagnostics.out update.log
+    '
+
+    assert_success
 }

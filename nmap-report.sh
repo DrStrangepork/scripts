@@ -1,9 +1,12 @@
 #!/bin/bash
 
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 
 usage() {
   echo \
-"$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
+"$(basename "${BASH_SOURCE[0]}")
 Usage:  Performs a port scan on a given target and saves an HTML report
         to ./nmap-report.html
 Example:  $(basename ${BASH_SOURCE[0]}) -t 192.168.1.0/24
@@ -25,7 +28,7 @@ if ! xsltproc --version >/dev/null 2>&1; then
   missing_req=true
 fi
 if $missing_req; then
-  echo -e "Error: $prereq" >&2
+  e_error "$(printf '%b' "$prereq")"
   exit 1
 fi
 
@@ -37,7 +40,7 @@ while getopts ":p:r:s:t:h" opt; do
         ;;
     h)  usage ; exit
         ;;
-    *)  echo "Error: invalid option -$OPTARG" >&2
+    *)  e_error "invalid option -$OPTARG"
         usage ; exit 1
         ;;
   esac

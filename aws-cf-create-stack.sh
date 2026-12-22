@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 AWSRegs="ap-northeast-1 ap-northeast-2 ap-south-1 ap-southeast-1 ap-southeast-2 ca-central-1 eu-central-1 eu-west-1 eu-west-2 eu-west-3 sa-east-1 us-east-1 us-east-2 us-west-1 us-west-2"
 profile=${AWS_DEFAULT_PROFILE:-none}
 regions=${AWS_DEFAULT_REGION:-us-east-1}
@@ -8,7 +12,7 @@ param_args=()
 
 usage() {
   echo \
-"$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
+"$(basename "${BASH_SOURCE[0]}")
 Usage:  Creates CloudFormation stack STACKNAME in region(s) REGION[,REGION,...]
         using template TEMPLATE
 Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-east-1,us-west2 -t svc.json -g Environment=dev -P Service=svc
@@ -32,7 +36,7 @@ if ! aws --version >/dev/null 2>&1; then
   missing_req=true
 fi
 if $missing_req; then
-  echo -e "Error: $prereq" >&2
+  e_error "$(printf '%b' "$prereq")"
   exit 1
 fi
 
@@ -41,13 +45,13 @@ fi
 while getopts ":g:P:p:r:s:t:h" opt; do
   case $opt in
     g)  if [[ "$OPTARG" != *=* || -z "${OPTARG%%=*}" ]]; then
-          echo "Error: invalid tag - $OPTARG (expected KEY=VALUE)" >&2
+          e_error "invalid tag - $OPTARG (expected KEY=VALUE)"
           exit 1
         fi
         tag_args+=("Key=${OPTARG%%=*},Value=${OPTARG#*=}")
         ;;
     P)  if [[ "$OPTARG" != *=* || -z "${OPTARG%%=*}" ]]; then
-          echo "Error: invalid parameter - $OPTARG (expected KEY=VALUE)" >&2
+          e_error "invalid parameter - $OPTARG (expected KEY=VALUE)"
           exit 1
         fi
         param_args+=("ParameterKey=${OPTARG%%=*},ParameterValue=${OPTARG#*=}")
@@ -65,8 +69,8 @@ while getopts ":g:P:p:r:s:t:h" opt; do
             if [ $FOUND ]; then
                 regions+="$i "
             else
-              echo "Error: invalid region - $i" >&2
-              echo "Valid regions are: $AWSRegs" | fold -s >&2
+              e_error "invalid region - $i"
+              e_note "Valid regions are: $AWSRegs"
               exit 1
             fi
           done
@@ -78,7 +82,7 @@ while getopts ":g:P:p:r:s:t:h" opt; do
         ;;
     h)  usage ; exit
         ;;
-    *)  echo "Error: invalid option -$OPTARG" >&2
+    *)  e_error "invalid option -$OPTARG"
         usage ; exit 1
         ;;
   esac
@@ -89,13 +93,12 @@ done
 ## MAIN
 for reg in $regions; do
   if aws --profile $profile --region $reg cloudformation describe-stacks --stack-name $STACKNAME >/dev/null 2>&1; then
-    echo "Error: Stack $STACKNAME already exists in region $reg" >&2
+    e_error "Stack $STACKNAME already exists in region $reg"
     exit 1
   fi
   cmd=(aws --profile "$profile" --region "$reg" cloudformation create-stack --stack-name "$STACKNAME" --template-body "file://$TEMPLATE" --capabilities CAPABILITY_NAMED_IAM)
   [ ${#tag_args[@]} -gt 0 ] && cmd+=(--tags "${tag_args[@]}")
   [ ${#param_args[@]} -gt 0 ] && cmd+=(--parameters "${param_args[@]}")
-  printf '%s ' "${cmd[@]}"
-  echo
+  e_arrow "${cmd[@]}"
   "${cmd[@]}"
 done

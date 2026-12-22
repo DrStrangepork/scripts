@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 AWSRegs="ap-northeast-1 ap-northeast-2 ap-south-1 ap-southeast-1 ap-southeast-2 ca-central-1 eu-central-1 eu-west-1 eu-west-2 eu-west-3 sa-east-1 us-east-1 us-east-2 us-west-1 us-west-2"
 profile=${AWS_DEFAULT_PROFILE:-none}
 regions=${AWS_DEFAULT_REGION:-us-east-1}
@@ -8,7 +12,7 @@ cnt=0
 
 usage() {
   echo \
-"$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
+"$(basename "${BASH_SOURCE[0]}")
 Usage:  Deletes available EC2 volumes
 Example:  $(basename ${BASH_SOURCE[0]}) -v vol-12345678,vol-12345679
 Required: -v or -d (one required but not both)
@@ -30,7 +34,7 @@ if ! aws --version >/dev/null 2>&1; then
   missing_req=true
 fi
 if $missing_req; then
-  echo -e "Error: $prereq" >&2
+  e_error "$(printf '%b' "$prereq")"
   exit 1
 fi
 
@@ -40,7 +44,7 @@ while getopts ":d:pqr:t:v:h" opt; do
   case $opt in
     d)  [ -n "$VIDs" ] && { usage; exit 1; }
         if [[ ! "$OPTARG" =~ 201[0-9]-[0-1][0-9]-[0-3][0-9] ]]; then
-          echo "Invalid date: $OPTARG"
+          e_error "Invalid date: $OPTARG"
           exit 1
         fi
         DATE=$OPTARG
@@ -60,8 +64,8 @@ while getopts ":d:pqr:t:v:h" opt; do
             if [ $FOUND ]; then
                 regions+="$i "
             else
-              echo "Error: invalid region - $i" >&2
-              echo "Valid regions are: $AWSRegs" | fold -s >&2
+              e_error "invalid region - $i"
+              e_note "Valid regions are: $AWSRegs"
               exit 1
             fi
           done
@@ -70,8 +74,8 @@ while getopts ":d:pqr:t:v:h" opt; do
     t)  if [[ "$OPTARG" == "gp2" || "$OPTARG" == "io1" || "$OPTARG" == "standard" ]]; then
           FILTER+="Name=volume-type,Values=$OPTARG "
         else
-          echo "Error: invalid volume type - $reg" >&2
-          echo "Valid volume types are: gp2, io1, standard"
+          e_error "invalid volume type - $reg"
+          e_note "Valid volume types are: gp2, io1, standard"
           exit 1
         fi
         ;;
@@ -79,7 +83,7 @@ while getopts ":d:pqr:t:v:h" opt; do
         while IFS=',' read -ra VID; do
           for i in "${VID[@]}"; do
             if [[ ! "$i" =~ vol-[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]$ ]]; then
-              echo "Invalid AWS Volume ID: $i"
+              e_error "Invalid AWS Volume ID: $i"
               exit 1
             fi
             VIDs+="$i "
@@ -88,7 +92,7 @@ while getopts ":d:pqr:t:v:h" opt; do
         ;;
     h)  usage ; exit
         ;;
-    *)  echo "Error: invalid option -$OPTARG" >&2
+    *)  e_error "invalid option -$OPTARG"
         usage ; exit 1
         ;;
   esac
@@ -98,19 +102,19 @@ done
 
 ## MAIN
 for reg in $regions; do
-  $QUIET || echo -e "\n$reg"
+  $QUIET || e_header "$reg"
   if [[ -n "$VIDs" ]]; then
     IDs=$(aws --profile $profile --region $reg ec2 describe-volumes --filters Name=status,Values=available $FILTER --volume-ids $VIDs --query "sort_by(Volumes, &VolumeId)[].[VolumeId]" --output text)
-    [[ -z "$IDs" ]] && { echo "No available volumes found" >&2; continue; }
+    [[ -z "$IDs" ]] && { e_note "No available volumes found"; continue; }
   elif [[ -n "$DATE" ]]; then
     IDs=$(aws --profile $profile --region $reg ec2 describe-volumes --filters Name=status,Values=available $FILTER --query "sort_by(Volumes, &VolumeId)[?CreateTime<\`${DATE}T00:00:00.000Z\`].[VolumeId]" --output text)
-    [[ -z "$IDs" ]] && { echo "No available volumes found prior to ${DATE}T00:00:00.000" >&2; continue; }
+    [[ -z "$IDs" ]] && { e_note "No available volumes found prior to ${DATE}T00:00:00.000"; continue; }
   fi
   IDsCount=$(echo $IDs | wc -w)
-  $QUIET || echo "$IDsCount volumes to be deleted"
+  $QUIET || e_note "$IDsCount volumes to be deleted"
   for VID in $IDs; do
-    aws --profile $profile --region $reg ec2 delete-volume --volume-id $VID 2>/dev/null || { echo "Delete failed - $VID" >&2; exit 1; }
+    aws --profile $profile --region $reg ec2 delete-volume --volume-id $VID 2>/dev/null || { e_error "Delete failed - $VID"; exit 1; }
     ((cnt++))
-    $QUIET || printf "$VID deleted: %4s of %4s\n" $cnt $IDsCount
+    $QUIET || e_success "$VID deleted: $(printf '%4s of %4s' "$cnt" "$IDsCount")"
   done
 done

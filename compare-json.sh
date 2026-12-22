@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
+
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 CLEAN=false
 DIFF=false
 
 
 usage() {
   echo \
-"$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
+"$(basename "${BASH_SOURCE[0]}")
 Usage:  Compares the contents of two JSON files, and the results are displayed in
         vimdiff (or diff if vimdiff not available).
 Example:  $(basename ${BASH_SOURCE[0]}) -s SOURCE -t TARGET [-c] [-d] [-u]
@@ -28,7 +32,7 @@ if ! jq --version >/dev/null; then
   missing_req=true
 fi
 if $missing_req; then
-  echo -e "Error: $prereq" >&2
+  e_error "$(printf '%b' "$prereq")"
   exit 1
 fi
 
@@ -43,20 +47,20 @@ while getopts ":cds:t:uh" opt; do
     s)  SRCtmp=/tmp/src--$(basename $OPTARG)
         SOURCE=$OPTARG
         if [[ ! -s $SOURCE ]]; then
-          echo "Error: Missing file $SOURCE" >&2
+          e_error "Missing file $SOURCE"
           exit 1
         elif ! jq -S '' $SOURCE > $SRCtmp; then
-          echo "Error: $SOURCE failed json validation" >&2
+          e_error "$SOURCE failed json validation"
           exit 1
         fi
         ;;
     t)  TARGET=$OPTARG
         TRGtmp=/tmp/trg--$(basename $TARGET)
         if [[ ! -s $TARGET ]]; then
-          echo "Error: Missing file $TARGET" >&2
+          e_error "Missing file $TARGET"
           exit 1
         elif ! jq -S '' $TARGET > $TRGtmp; then
-          echo "Error: $TARGET failed json validation" >&2
+          e_error "$TARGET failed json validation"
           exit 1
         fi
         ;;
@@ -64,7 +68,7 @@ while getopts ":cds:t:uh" opt; do
         ;;
     h)  usage ; exit
         ;;
-    *)  echo "Error: invalid option -$OPTARG" >&2
+    *)  e_error "invalid option -$OPTARG"
         usage ; exit 1
         ;;
   esac
@@ -80,28 +84,28 @@ if ! diff $SRCtmp $TRGtmp >/dev/null; then
     vimdiff $SRCtmp $TRGtmp
     if [ $UPDATE ]; then
       if ! jq -S '' $SRCtmp >/dev/null; then
-        echo "Error: $SRCtmp failed json validation" >&2
+        e_error "$SRCtmp failed json validation"
         exit 1
       elif ! diff $SRCtmp $SOURCE >/dev/null; then
-        echo "Changes made to $SRCtmp"
-        echo "Backing up $SOURCE to $SOURCE.sav"
+        e_note "Changes made to $SRCtmp"
+        e_arrow "Backing up $SOURCE to $SOURCE.sav"
         mv $SOURCE $SOURCE.sav
-        echo "Copying $SRCtmp to $SOURCE"
+        e_arrow "Copying $SRCtmp to $SOURCE"
         cp $SRCtmp $SOURCE
       else
-        echo "No updates made to $SRCtmp"
+        e_note "No updates made to $SRCtmp"
       fi
       if ! jq -S '' $TRGtmp >/dev/null; then
-        echo "Error: $TRGtmp failed json validation" >&2
+        e_error "$TRGtmp failed json validation"
         exit 1
       elif ! diff $TRGtmp $TARGET >/dev/null; then
-        echo "Changes made to $TRGtmp"
-        echo "Backing up $TARGET to $TARGET.sav"
+        e_note "Changes made to $TRGtmp"
+        e_arrow "Backing up $TARGET to $TARGET.sav"
         mv $TARGET $TARGET.sav
-        echo "Copying $TRGtmp to $TARGET"
+        e_arrow "Copying $TRGtmp to $TARGET"
         cp $TRGtmp $TARGET
       else
-        echo "No updates made to $TRGtmp"
+        e_note "No updates made to $TRGtmp"
       fi
     fi
   fi

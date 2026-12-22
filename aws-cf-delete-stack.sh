@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 AWSRegs="ap-northeast-1 ap-northeast-2 ap-south-1 ap-southeast-1 ap-southeast-2 ca-central-1 eu-central-1 eu-west-1 eu-west-2 eu-west-3 sa-east-1 us-east-1 us-east-2 us-west-1 us-west-2"
 profile=${AWS_DEFAULT_PROFILE:-none}
 regions=${AWS_DEFAULT_REGION:-us-east-1}
@@ -6,7 +10,7 @@ regions=${AWS_DEFAULT_REGION:-us-east-1}
 
 usage() {
   echo \
-"$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
+"$(basename "${BASH_SOURCE[0]}")
 Usage:  Deletes CloudFormation stack STACKNAME from region(s) REGION[,REGION,...]
 Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-east-1,us-west2
 Required: -s STACKNAME
@@ -26,7 +30,7 @@ if ! aws --version >/dev/null 2>&1; then
   missing_req=true
 fi
 if $missing_req; then
-  echo -e "Error: $prereq" >&2
+  e_error "$(printf '%b' "$prereq")"
   exit 1
 fi
 
@@ -47,8 +51,8 @@ while getopts ":p:r:s:h" opt; do
             if [ $FOUND ]; then
                 regions+="$i "
             else
-              echo "Error: invalid region - $i" >&2
-              echo "Valid regions are: $AWSRegs" | fold -s >&2
+              e_error "invalid region - $i"
+              e_note "Valid regions are: $AWSRegs"
               exit 1
             fi
           done
@@ -58,7 +62,7 @@ while getopts ":p:r:s:h" opt; do
         ;;
     h)  usage ; exit
         ;;
-    *)  echo "Error: invalid option -$OPTARG" >&2
+    *)  e_error "invalid option -$OPTARG"
         usage ; exit 1
         ;;
   esac
@@ -69,9 +73,9 @@ done
 ## MAIN
 for reg in $regions; do
   if ! aws --profile $profile --region $reg cloudformation describe-stacks --stack-name $STACKNAME >/dev/null 2>&1; then
-    echo "Error: Failed to retrieve stack $STACKNAME in region $reg" >&2
+    e_error "Failed to retrieve stack $STACKNAME in region $reg"
     exit 1
   fi
-  echo aws --profile $profile --region $reg cloudformation delete-stack --stack-name $STACKNAME
+  e_arrow aws --profile "$profile" --region "$reg" cloudformation delete-stack --stack-name "$STACKNAME"
   aws --profile $profile --region $reg cloudformation delete-stack --stack-name $STACKNAME
 done

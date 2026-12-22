@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 if ! date --version | grep -q GNU; then
-    >&2 echo git-commit-dates.sh requires GNU  \`date\`
+    e_error "git-commit-dates.sh requires GNU \`date\`"
     exit 1
 fi
 

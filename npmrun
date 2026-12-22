@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 npmrun() {
     local scripts stage matches selected default result use_defaults usage selection choice
     local -a selected_stages=() selected_scripts=() choices=()
@@ -27,7 +30,7 @@ npmrun() {
         shift
     done
     if [[ ! -f package.json ]]; then
-        echo "npmrun: package.json not found in the current directory" >&2
+        e_error "npmrun: package.json not found in the current directory"
         return 1
     fi
     scripts=$(jq -c '
@@ -48,7 +51,7 @@ npmrun() {
         ' <<< "$scripts") || return 1
 
         if [[ -z "$matches" ]]; then
-            echo "npmrun: no script found for $stage" >&2
+            e_error "npmrun: no script found for $stage"
             result=1
             continue
         fi
@@ -58,7 +61,7 @@ npmrun() {
                 'if has($stage) then $stage else "" end' <<< "$scripts") || return 1
             if [[ "$use_defaults" -eq 1 ]]; then
                 if [[ -z "$default" ]]; then
-                    echo "npmrun: no exact match for $stage; skipping" >&2
+                    e_warning "npmrun: no exact match for $stage; skipping"
                     continue
                 fi
                 selected_scripts=("$default")
@@ -72,12 +75,12 @@ npmrun() {
                     printf 'Option(s): '
                 fi
                 if ! IFS= read -r selection; then
-                    echo "npmrun: no script selected for $stage" >&2
+                    e_error "npmrun: no script selected for $stage"
                     return 1
                 fi
                 if [[ -z "$selection" ]]; then
                     if [[ -z "$default" ]]; then
-                        echo "npmrun: invalid selection" >&2
+                        e_error "npmrun: invalid selection"
                         return 1
                     fi
                     selected_scripts=("$default")
@@ -91,27 +94,27 @@ npmrun() {
                     selected_scripts=()
                     for choice in "${choices[@]}"; do
                         if [[ ! "$choice" =~ ^[1-9][0-9]*$ ]]; then
-                            echo "npmrun: invalid selection: $selection" >&2
+                            e_error "npmrun: invalid selection: $selection"
                             return 1
                         fi
                         selected=$(printf '%s\n' "$matches" | awk -v choice="$choice" 'NR == choice {print; exit}')
                         if [[ -z "$selected" ]]; then
-                            echo "npmrun: invalid selection: $selection" >&2
+                            e_error "npmrun: invalid selection: $selection"
                             return 1
                         fi
                         selected_scripts+=("$selected")
                     done
                     if [[ ${#selected_scripts[@]} -eq 0 ]]; then
-                        echo "npmrun: invalid selection: $selection" >&2
+                        e_error "npmrun: invalid selection: $selection"
                         return 1
                     fi
                 fi
             fi
         fi
         for selected in "${selected_scripts[@]}"; do
-            echo "npm run $selected"
+            e_arrow "npm run $selected"
             if ! npm run "$selected"; then
-                echo "npmrun: script failed: $selected" >&2
+                e_error "npmrun: script failed: $selected"
                 result=1
             fi
         done

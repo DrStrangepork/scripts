@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 AWSRegs="ap-northeast-1 ap-northeast-2 ap-south-1 ap-southeast-1 ap-southeast-2 ca-central-1 eu-central-1 eu-west-1 eu-west-2 eu-west-3 sa-east-1 us-east-1 us-east-2 us-west-1 us-west-2"
 profile=${AWS_DEFAULT_PROFILE:-none}
 region=${AWS_DEFAULT_REGION:-us-east-1}
@@ -6,7 +10,7 @@ region=${AWS_DEFAULT_REGION:-us-east-1}
 
 usage() {
   echo \
-"$(tput bold)$(basename ${BASH_SOURCE[0]})$(tput sgr0)
+"$(basename "${BASH_SOURCE[0]}")
 Usage:  Returns the date of the most recent update to the CloudFormation
         template of STACKNAME (date is in UTC)
 Example:  $(basename ${BASH_SOURCE[0]}) -s svc-stack -r us-west-2
@@ -26,7 +30,7 @@ if ! aws --version >/dev/null 2>&1; then
   missing_req=true
 fi
 if $missing_req; then
-  echo -e "Error: $prereq" >&2
+  e_error "$(printf '%b' "$prereq")"
   exit 1
 fi
 
@@ -42,8 +46,8 @@ while getopts ":p:r:s:h" opt; do
           [ "$reg" == "$region" ] && FOUND=true
         done
         if [ ! $FOUND ]; then
-          echo "Error: invalid region - $reg" >&2
-          echo "Valid regions are: $AWSRegs" | fold -s >&2
+          e_error "invalid region - $reg"
+          e_note "Valid regions are: $AWSRegs"
           exit 1
         fi
         ;;
@@ -51,7 +55,7 @@ while getopts ":p:r:s:h" opt; do
         ;;
     h)  usage ; exit
         ;;
-    *)  echo "Error: invalid option -$OPTARG" >&2
+    *)  e_error "invalid option -$OPTARG"
         usage ; exit 1
         ;;
   esac
@@ -64,7 +68,7 @@ if ! event="$(IFS=$'\n' && \
     aws --profile $profile --region $region cloudformation describe-stack-events --stack-name $STACKNAME \
     --query='StackEvents[?ResourceType==`AWS::CloudFormation::Stack` && (ResourceStatus==`CREATE_COMPLETE` || ResourceStatus==`UPDATE_COMPLETE`)] | [].[ResourceStatus,Timestamp]' \
     --max-items 1 --output text 2>/dev/null)"; then
-  echo "Error: Failed to retreive stack $OPTARG with profile $profile in region $region" >&2
+  e_error "Failed to retreive stack $OPTARG with profile $profile in region $region"
   exit 1
 fi
 status=$(echo $event | cut -d ' ' -f 1)

@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# shellcheck source=lib/shell-utils.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/shell-utils.sh" || exit 1
+
 VERSION=2.0.3
 ORG="TransPerfect"
 
@@ -60,20 +64,6 @@ To apply the cert to an AWS load balancer,
 https://in2.nokia.com/sites/CCOD/teams/social/accesscontrol/Share%20Documents/Intermediate%20CA%20Certificates_RSA-SHA256_Standard_SSL-certchain.pem"
 }
 
-log_msg() {
-    RED=$(tput setaf 1)
-    GREEN=$(tput setaf 2)
-    NORMAL=$(tput sgr0)
-    MSG="$1"
-    STATUS="[OK]"
-    STATUSCOLOR="$GREEN${STATUS}$NORMAL"
-    let COL=$(tput cols)-${#MSG}+${#STATUSCOLOR}-${#STATUS}
-
-    echo -n $MSG
-    printf "%${COL}s\n"  "$STATUSCOLOR"
-}
-
-
 while getopts ":d:p:qoxvzVhH" opt; do
   case $opt in
     d)  DN=${OPTARG}
@@ -81,17 +71,17 @@ while getopts ":d:p:qoxvzVhH" opt; do
     o)  OVERWRITE=1
         ;;
     p)  if [[ -z "$DN" ]]; then
-          echo "  ** DOMAIN must be entered before PASSWORD"
+          e_error "DOMAIN must be entered before PASSWORD"
           exit 1
         elif [[ "$QUICK" ]]; then
-          echo "  ** -p cannot be used with -q"
+          e_error "-p cannot be used with -q"
           exit 1
         else
           PW=${OPTARG}
         fi
         ;;
     q)  if [[ "$PW" ]]; then
-          echo "  ** -q cannot be used with -p"
+          e_error "-q cannot be used with -p"
           exit 1
         else
           QUICK=1
@@ -125,7 +115,7 @@ fi
 if [[ -z "$OVERWRITE" ]]; then
   shopt -s nullglob
   if [[ -n $(echo *.csr *.key *passphrase.txt) ]]; then
-    echo "Certificate files found in the current directory. Please handle them."
+    e_warning "Certificate files found in the current directory. Please handle them."
     exit 1
   fi
   shopt -u nullglob
@@ -154,77 +144,73 @@ fi
 
 # Syntax check in PW
 if [[ "${#PW}" -lt "8" ]]; then
-  echo "  ** challenge phrase too short **"
+  e_error "challenge phrase too short"
   PWERR=1
 fi
 if [[ ! "$PW" =~ [a-z] ]] || [[ ! "$PW" =~ [A-Z] ]]; then
-  echo "  ** challenge phrase needs both upper and lower case characters **"
+  e_error "challenge phrase needs both upper and lower case characters"
   PWERR=1
 fi
 if [[ ! "$PW" =~ [0-9] ]]; then
-  echo "  ** challenge phrase needs at least one numeric character **"
+  e_error "challenge phrase needs at least one numeric character"
   PWERR=1
 fi
 if [[ ! "$PW" =~ [~!@#$%^\&*()_+\`{[}]|\<,\>.\?:\;/] ]]; then
-  echo "  ** challenge phrase needs at least one special character **"
+  e_error "challenge phrase needs at least one special character"
   PWERR=1
 fi
 
 if [[ -n "$PWERR" ]]; then
-  echo;echo "Please address errors and try again"
+  e_error "Please address errors and try again"
   exit
 fi
 
 echo -e "\n  FQDN: $DN\n  PASS: $PW\n\n"
 
 # Make the CSR and private key
-echo -n "Create$EXTENDED certificate request files: "
+e_arrow "Create$EXTENDED certificate request files"
 openssl req -nodes -newkey rsa:2048 -keyout $DN.pem.key -keyform pem -out $DN.csr -subj "/C=US/ST=Massachusetts/L=Maynard/O=$ORG/OU=OneLink/CN=$DN" 2>/dev/null
 if [ "$?" -eq 0 ]; then
-  echo "CHECK"
+  e_success "CHECK"
 else
   EC=$?
-  echo "  ** ERROR **"
-  echo "     ERRORCODE: $EC"
+  e_error "ERRORCODE: $EC"
   exit $EC
 fi
 echo;cat $DN.csr;echo
 
 # Convert private key in rsa format as well
-echo -n "Create $DN.rsa.key from $DN.pem.key: "
+e_arrow "Create $DN.rsa.key from $DN.pem.key"
 openssl rsa -in $DN.pem.key > $DN.rsa.key 2> /dev/null
 if [ "$?" -eq 0 ]; then
-  echo "CHECK"
+  e_success "CHECK"
 else
   EC=$?
-  echo "  ** ERROR **"
-  echo "     ERRORCODE: $EC"
+  e_error "ERRORCODE: $EC"
   exit $EC
 fi
 
 # Save passphrase to a file
-echo -n "Create $DN-passphrase.txt file: "
+e_arrow "Create $DN-passphrase.txt file"
 echo $PW > $DN-passphrase.txt
 if [ "$?" -eq 0 ]; then
-  echo "CHECK"
+  e_success "CHECK"
 else
   EC=$?
-  echo "  ** ERROR **"
-  echo "     ERRORCODE: $EC"
+  e_error "ERRORCODE: $EC"
   exit $EC
 fi
 
 # Zip certificate files
 if [[ -n "$ZIP" ]]; then
-  echo -n "Create zip file $DN.zip: "
+  e_arrow "Create zip file $DN.zip"
   zip -q -P $PW $DN.zip $DN.csr $DN.*.key $DN-passphrase.txt
   if [ "$?" -eq 0 ]; then
-    echo "CHECK"
+    e_success "CHECK"
     echo "  ** $DN.zip is encrypted with string '$PW'"
   else
     EC=$?
-    echo "  ** ERROR **"
-    echo "     ERRORCODE: $EC"
+    e_error "ERRORCODE: $EC"
     exit $EC
   fi
 fi
@@ -232,6 +218,6 @@ fi
 [[ -z "$VERBOSE" ]] || CSRInstruct
 
 [[ -z "$ZIP" ]] && exit
-echo "Cleaning up..."
+e_arrow "Cleaning up..."
 rm $DN.csr $DN.*.key $DN-passphrase.txt
 
