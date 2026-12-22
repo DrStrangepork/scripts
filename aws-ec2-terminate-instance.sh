@@ -42,31 +42,16 @@ fi
 [[ "$*" =~ "--help" ]] && { usage | less; exit; }
 while getopts ":d:fi:p:r:h" opt; do
   case $opt in
-    d)  [ -n "$IIDs" ] && { usage; exit 1; }
-        e_arrow "Looking up InstanceId's..."
-        while IFS=',' read -ra DNS; do
-          for i in "${DNS[@]}"; do
-            #if [[ ! "$i" =~ ec2-[0-9]+-[0-9]+-[0-9]+-[0-9]+\.compute-1\.amazonaws\.com$ && \
-            #    ! "$i" =~ ec2-[0-9]+-[0-9]+-[0-9]+-[0-9]+\.[a-z][a-z]-[a-z]*-[1-2]\.compute\.amazonaws\.com$ ]]; then
-            if [[ ! "$i" =~ ^ec2-[0-9]+-[0-9]+-[0-9]+-[0-9]+\.us-east-1\.compute\.amazonaws\.com$ ]]; then
-              e_error "Invalid AWS Public DNS name: $i"
-              exit 1
-            fi
-            IID=$(aws ec2 describe-instances --filters Name=dns-name,Values=$i --query 'Reservations[].Instances[].[InstanceId]' --output text)
-            if [[ "$?" -ne "0" || -z "$IID" ]]; then
-              e_error "No EC2 instance found with Public DNS name $i"
-              exit 1
-            fi
-            IIDs+="$IID "
-          done
-        done <<< "${OPTARG,,}"    # ${OPTARG,,} converts $OPTARG to all lowercase letters
-        e_success "Done"
+    d)  [ -n "$IIDs" ] && { e_error "Options -d and -i are mutually exclusive"; usage; exit 1; }
+        DNS_NAMES=${OPTARG,,}
+        [[ -n "$DNS_NAMES" ]] || { e_error "Missing required option: -d"; usage; exit 1; }
         ;;
     f)  FORCE=true
         ;;
-    i)  [ -n "$DNS" ] && { usage; exit 1; }
-        while IFS=',' read -ra IID; do
-          for i in "${IID[@]}"; do
+    i)  [ -n "$DNS_NAMES" ] && { e_error "Options -d and -i are mutually exclusive"; usage; exit 1; }
+        [[ -n "$OPTARG" ]] || { e_error "Missing required option: -i"; usage; exit 1; }
+        while IFS=',' read -ra INSTANCE_IDS; do
+          for i in "${INSTANCE_IDS[@]}"; do
             if [[ ! "$i" =~ ^i-[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]$ ]]; then
               e_error "Invalid AWS Instance ID: $i"
               exit 1
@@ -102,7 +87,26 @@ while getopts ":d:fi:p:r:h" opt; do
         ;;
   esac
 done
-[ -n "$IIDs" ] || { usage; exit 1; }
+[[ -n "$IIDs" || -n "$DNS_NAMES" ]] || { e_error "Missing required option: -i or -d"; usage; exit 1; }
+
+if [[ -n "$DNS_NAMES" ]]; then
+  e_arrow "Looking up InstanceId's..."
+  while IFS=',' read -ra DNS; do
+    for i in "${DNS[@]}"; do
+      if [[ ! "$i" =~ ^ec2-[0-9]+-[0-9]+-[0-9]+-[0-9]+\.us-east-1\.compute\.amazonaws\.com$ ]]; then
+        e_error "Invalid AWS Public DNS name: $i"
+        exit 1
+      fi
+      IID=$(aws ec2 describe-instances --filters "Name=dns-name,Values=$i" --query 'Reservations[].Instances[].[InstanceId]' --output text)
+      if [[ "$?" -ne "0" || -z "$IID" ]]; then
+        e_error "No EC2 instance found with Public DNS name $i"
+        exit 1
+      fi
+      IIDs+="$IID "
+    done
+  done <<< "$DNS_NAMES"
+  e_success "Done"
+fi
 
 
 ## MAIN

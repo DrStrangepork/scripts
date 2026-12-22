@@ -71,7 +71,8 @@ fi
 [[ "$*" =~ "--help" ]] && { usage | less; exit; }
 while getopts ":b:p:t:h" opt; do
   case $opt in
-    b)  S3=$(echo "$OPTARG" | tr '[:upper:]' '[:lower:]')
+    b)  [[ -n "$OPTARG" ]] || { e_error "Missing required option: -b"; usage; exit 1; }
+        S3=$(echo "$OPTARG" | tr '[:upper:]' '[:lower:]')
         # S3 must be 's3://' followed by a [a-z0-9]
         if ! expr "$S3" : '\(s3://[a-z0-9]\)' >/dev/null; then
           e_error "S3 bucket must begin with \"s3://\""
@@ -97,7 +98,8 @@ while getopts ":b:p:t:h" opt; do
         ;;
   esac
 done
-[[ -z "$URL" || -z "$TEMPLATES" ]] && { usage; exit 1; }
+[[ -n "$URL" ]] || { e_error "Missing required option: -b"; usage; exit 1; }
+[[ -n "$TEMPLATES" ]] || { e_error "Missing required option: -t"; usage; exit 1; }
 
 
 ## MAIN

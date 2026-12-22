@@ -41,9 +41,10 @@ fi
 
 
 [[ "$*" =~ "--help" ]] && { usage | less; exit; }
-while getopts ":d:pqr:t:v:h" opt; do
+while getopts ":d:p:qr:t:v:h" opt; do
   case $opt in
-    d)  [ -n "$VIDs" ] && { usage; exit 1; }
+    d)  [ -n "$VIDs" ] && { e_error "Options -d and -v are mutually exclusive"; usage; exit 1; }
+        [[ -n "$OPTARG" ]] || { e_error "Missing required option: -d"; usage; exit 1; }
         if [[ ! "$OPTARG" =~ 201[0-9]-[0-1][0-9]-[0-3][0-9] ]]; then
           e_error "Invalid date: $OPTARG"
           exit 1
@@ -80,7 +81,8 @@ while getopts ":d:pqr:t:v:h" opt; do
           exit 1
         fi
         ;;
-    v)  [ -n "$DATE" ] && { usage; exit 1; }
+    v)  [ -n "$DATE" ] && { e_error "Options -d and -v are mutually exclusive"; usage; exit 1; }
+        [[ -n "$OPTARG" ]] || { e_error "Missing required option: -v"; usage; exit 1; }
         while IFS=',' read -ra VID; do
           for i in "${VID[@]}"; do
             if [[ ! "$i" =~ vol-[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]$ ]]; then
@@ -98,7 +100,7 @@ while getopts ":d:pqr:t:v:h" opt; do
         ;;
   esac
 done
-[[ -n "$VIDs" || -n "$DATE" ]] || { usage; exit 1; }
+[[ -n "$VIDs" || -n "$DATE" ]] || { e_error "Missing required option: -v or -d"; usage; exit 1; }
 
 
 ## MAIN

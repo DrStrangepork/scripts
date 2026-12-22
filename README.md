@@ -53,4 +53,6 @@ Simple instructions for testing:
 1. `git clone` the repo
 1. Install Bats with Homebrew: `brew install bats-core`
 1. Install the test prerequisites: AWS CLI, `jq`, `nmap`, and `xsltproc`
-1. Add the repository to `PATH` and run `bats test/*.bats`
+1. Add the repository to `PATH` and run `bash test/test.sh`
+
+The suite labels each script being tested and checks required options with stubbed external commands.

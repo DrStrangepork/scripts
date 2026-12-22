@@ -108,7 +108,8 @@ while getopts ":c:i:l:p:r:s:t:vz:h" opt; do
         ;;
   esac
 done
-[[ -n "$RECORDSET" || -n "$ZONEID" ]] || { usage; exit 1; }
+[[ -n "$RECORDSET" ]] || { e_error "Missing required option: -r"; usage; exit 1; }
+[[ -n "$ZONEID" ]] || { e_error "Missing required option: -z"; usage; exit 1; }
 
 
 

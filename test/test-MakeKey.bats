@@ -4,6 +4,11 @@ load 'test_helper'
 
 scr='./MakeKey.sh'
 
+@test "rejects missing values for domain and password options" {
+  assert_options_rejected -d
+  assert_options_rejected -d example.com -p
+}
+
 # setup() {
 #   setupTestEnv
 #   # source $scr

@@ -88,7 +88,8 @@ while getopts ":g:P:p:r:s:t:h" opt; do
         ;;
   esac
 done
-[[ -n "$STACKNAME" || -n "$TEMPLATE" ]] || { usage; exit 1; }
+[[ -n "$STACKNAME" ]] || { e_error "Missing required option: -s"; usage; exit 1; }
+[[ -n "$TEMPLATE" ]] || { e_error "Missing required option: -t"; usage; exit 1; }
 
 
 ## MAIN

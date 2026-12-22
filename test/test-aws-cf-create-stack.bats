@@ -4,6 +4,18 @@ load 'test_helper'
 
 scr='aws-cf-create-stack.sh'
 
+@test "rejects missing or empty stack names before AWS operations" {
+  assert_options_rejected -t example.json
+  assert_options_rejected -s '' -t example.json
+  assert_options_rejected -s
+}
+
+@test "rejects missing or empty templates before AWS operations" {
+  assert_options_rejected -s example
+  assert_options_rejected -s example -t ''
+  assert_options_rejected -s example -t
+}
+
 
 @test "Should print help successfully if requested" {
   run $scr -h

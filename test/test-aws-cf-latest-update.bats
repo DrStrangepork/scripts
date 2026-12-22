@@ -4,6 +4,12 @@ load 'test_helper'
 
 scr='aws-cf-latest-update.sh'
 
+@test "rejects missing or empty stack names before AWS operations" {
+  assert_options_rejected -p example
+  assert_options_rejected -s ''
+  assert_options_rejected -s
+}
+
 
 @test "Should print help successfully if requested" {
   run $scr -h

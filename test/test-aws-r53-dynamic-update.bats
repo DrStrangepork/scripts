@@ -4,9 +4,20 @@ load 'test_helper'
 
 scr='aws-r53-dynamic-update.sh'
 
+@test "rejects missing or empty records before querying the IP provider" {
+  assert_options_rejected -z example
+  assert_options_rejected -r '' -z example
+  assert_options_rejected -r
+}
+
+@test "rejects missing or empty zones before querying the IP provider" {
+  assert_options_rejected -r host.example.com
+  assert_options_rejected -r host.example.com -z ''
+  assert_options_rejected -r host.example.com -z
+}
+
 
 @test "Should print help successfully if requested" {
-  skip "TEST CASE TO BE ADDED: -h"
   run $scr -h
 
   assert_success
@@ -21,7 +32,6 @@ scr='aws-r53-dynamic-update.sh'
 }
 
 @test "Should print help if an unrecognized option is used, and exit unsuccessfully" {
-  skip "TEST CASE TO BE ADDED: -*"
   run $scr -w
 
   assert_failure

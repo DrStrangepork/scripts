@@ -4,6 +4,37 @@ load 'test_helper'
 
 scr='aws-ec2-volume-delete.sh'
 
+@test "rejects missing or empty volume selectors before AWS operations" {
+  assert_options_rejected -q
+  assert_options_rejected -v ''
+  assert_options_rejected -d ''
+  assert_options_rejected -v
+  assert_options_rejected -d
+}
+
+@test "rejects volume IDs combined with dates in either order" {
+  assert_options_rejected -v vol-12345678 -d 2019-01-01
+  assert_options_rejected -d 2019-01-01 -v vol-12345678
+}
+
+@test "requires a value for the profile option" {
+  assert_options_rejected -v vol-12345678 -p
+}
+
+@test "passes the supplied profile to AWS" {
+  export PROFILE_COMMAND_LOG="$BATS_TEST_TMPDIR/profile.commands"
+  run bash -c '
+    aws() {
+      [[ "$*" == --version ]] || printf "%s\n" "$*" >> "$PROFILE_COMMAND_LOG"
+    }
+    export -f aws
+    "$1" -v vol-12345678 -p example -q
+  ' _ "$BATS_TEST_DIRNAME/../$scr"
+
+  assert_success
+  grep -q -- '--profile example' "$PROFILE_COMMAND_LOG"
+}
+
 
 @test "Should print help successfully if requested" {
   run $scr -h

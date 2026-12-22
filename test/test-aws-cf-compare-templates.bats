@@ -4,6 +4,38 @@ load 'test_helper'
 
 scr='aws-cf-compare-templates.sh'
 
+@test "rejects missing or empty stack names before downloading or parsing templates" {
+  assert_options_rejected -t example.json
+  assert_options_rejected -s '' -t example.json
+  assert_options_rejected -s
+}
+
+@test "rejects missing or empty templates before downloading the stack" {
+  assert_options_rejected -s example
+  assert_options_rejected -s example -t ''
+  assert_options_rejected -s example -t
+}
+
+@test "accepts both required options and applies the region before downloading" {
+  cd "$BATS_TEST_TMPDIR"
+  template=$(mktemp "$BATS_TEST_TMPDIR/template.XXXXXX")
+  printf '{"Resources":{}}\n' > "$template"
+  export COMPARE_COMMAND_LOG="$BATS_TEST_TMPDIR/aws.commands"
+  run bash -c '
+    aws() {
+      [[ "$*" != --version ]] || return 0
+      printf "%s\n" "$*" >> "$COMPARE_COMMAND_LOG"
+      printf "{\"Resources\":{}}\n"
+    }
+    export -f aws
+    "$1" -s "${2##*/}" -t "$2" -r us-west-2 -c -d
+  ' _ "$BATS_TEST_DIRNAME/../$scr" "$template"
+
+  assert_success
+  assert_output --partial 'Templates are identical'
+  grep -q -- '--region us-west-2' "$COMPARE_COMMAND_LOG"
+}
+
 
 @test "Should print help successfully if requested" {
   run $scr -h

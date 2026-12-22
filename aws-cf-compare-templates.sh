@@ -72,25 +72,9 @@ while getopts ":cdp:r:s:t:uh" opt; do
           exit 1
         fi
         ;;
-    s)  STKtmp=/tmp/$OPTARG--$region.liveCFtemplate.json
-        STACK=$OPTARG.json
-        if ! aws --profile $profile --region $region cloudformation get-template --stack-name $OPTARG --query 'TemplateBody' >$STACK.tmp; then
-          e_error "Failed to retrieve stack $OPTARG in region $region"
-          exit 1
-        fi
-        python -m json.tool $STACK.tmp > $STACK
-        cp $STACK $STKtmp
-        rm $STACK.tmp
+    s)  STACKNAME=$OPTARG
         ;;
     t)  TARGET=$OPTARG
-        TRGtmp=/tmp/trg--$(basename $TARGET)
-        if [[ ! -s $TARGET ]]; then
-          e_error "Missing file $TARGET"
-          exit 1
-        elif ! python -m json.tool $TARGET > $TRGtmp; then
-          e_error "$TARGET failed json validation"
-          exit 1
-        fi
         ;;
     u)  UPDATE=true
         ;;
@@ -101,6 +85,26 @@ while getopts ":cdp:r:s:t:uh" opt; do
         ;;
   esac
 done
+[[ -n "$STACKNAME" ]] || { e_error "Missing required option: -s"; usage; exit 1; }
+[[ -n "$TARGET" ]] || { e_error "Missing required option: -t"; usage; exit 1; }
+
+STKtmp="/tmp/$STACKNAME--$region.liveCFtemplate.json"
+STACK="$STACKNAME.json"
+TRGtmp="/tmp/trg--$(basename "$TARGET")"
+if [[ ! -s "$TARGET" ]]; then
+  e_error "Missing file $TARGET"
+  exit 1
+elif ! python -m json.tool "$TARGET" > "$TRGtmp"; then
+  e_error "$TARGET failed json validation"
+  exit 1
+fi
+if ! aws --profile "$profile" --region "$region" cloudformation get-template --stack-name "$STACKNAME" --query 'TemplateBody' > "$STACK.tmp"; then
+  e_error "Failed to retrieve stack $STACKNAME in region $region"
+  exit 1
+fi
+python -m json.tool "$STACK.tmp" > "$STACK"
+cp "$STACK" "$STKtmp"
+rm "$STACK.tmp"
 [[ -s "$STKtmp" && -s "$TRGtmp" ]] || { usage; exit 1; }
 
 

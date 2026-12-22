@@ -7,6 +7,26 @@ setup() {
     export SCRIPTS_ROOT="$BATS_TEST_DIRNAME/.."
 }
 
+@test "test runner prints labels before plans and preserves failures" {
+    run bash -c '
+        bats() { printf "1..1\nok 1 example test\n"; }
+        export -f bats
+        bash "$SCRIPTS_ROOT/test/test.sh"
+    '
+
+    assert_success
+    assert_output --partial $'ok 1 example test\n\n# Testing nmap-report.sh\n1..1'
+
+    run bash -c '
+        bats() { [[ "${1##*/}" != test-aws-cf-create-stack.bats ]]; }
+        export -f bats
+        bash "$SCRIPTS_ROOT/test/test.sh"
+    '
+
+    assert_failure
+    assert_output --partial '# Testing shell-utils'
+}
+
 @test "sourcing is silent and preserves shell options and traps under strict mode" {
     run /bin/bash -c '
         set -euo pipefail

@@ -4,6 +4,12 @@ load 'test_helper'
 
 scr='nmap-report.sh'
 
+@test "rejects missing or empty targets before scanning" {
+  assert_options_rejected
+  assert_options_rejected -t ''
+  assert_options_rejected -t
+}
+
 
 @test "Should print help successfully if requested" {
   run $scr -h

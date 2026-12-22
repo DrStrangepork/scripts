@@ -4,6 +4,38 @@ load 'test_helper'
 
 scr='aws-ec2-terminate-instance.sh'
 
+@test "rejects missing or empty instance selectors before AWS operations" {
+  assert_options_rejected -p example
+  assert_options_rejected -i ''
+  assert_options_rejected -d ''
+  assert_options_rejected -i
+  assert_options_rejected -d
+}
+
+@test "rejects instance IDs combined with DNS names in either order" {
+  dns='ec2-192-0-2-1.us-east-1.compute.amazonaws.com'
+  assert_options_rejected -i i-12345678 -d "$dns"
+  assert_options_rejected -d "$dns" -i i-12345678
+}
+
+@test "accepts a DNS selector without instance IDs" {
+  run bash -c '
+    aws() {
+      case "$*" in
+        *describe-instances*) printf "i-12345678\n" ;;
+        *describe-instance-attribute*) printf "/dev/sda1\n" ;;
+        *terminate-instances*) printf "shutting-down\n" ;;
+        *) return 0 ;;
+      esac
+    }
+    export -f aws
+    "$1" -d ec2-192-0-2-1.us-east-1.compute.amazonaws.com
+  ' _ "$BATS_TEST_DIRNAME/../$scr"
+
+  assert_success
+  assert_output --partial 'i-12345678 shutting-down'
+}
+
 
 @test "Should print help successfully if requested" {
   run $scr -h

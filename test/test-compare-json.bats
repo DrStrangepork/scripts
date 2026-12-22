@@ -4,6 +4,29 @@ load 'test_helper'
 
 scr='compare-json.sh'
 
+@test "rejects missing or empty sources before parsing files" {
+  assert_options_rejected -t example.json
+  assert_options_rejected -s '' -t example.json
+  assert_options_rejected -s
+}
+
+@test "rejects missing or empty targets before parsing files" {
+  assert_options_rejected -s example.json
+  assert_options_rejected -s example.json -t ''
+  assert_options_rejected -s example.json -t
+}
+
+@test "accepts both required files" {
+  source_file=$(mktemp "$BATS_TEST_TMPDIR/source.XXXXXX")
+  target_file=$(mktemp "$BATS_TEST_TMPDIR/target.XXXXXX")
+  printf '{"value":1}\n' > "$source_file"
+  printf '{"value":1}\n' > "$target_file"
+  run "$scr" -s "$source_file" -t "$target_file" -c
+
+  assert_success
+  assert_output 'Templates are identical'
+}
+
 
 @test "Should print help successfully if requested" {
   run $scr -h

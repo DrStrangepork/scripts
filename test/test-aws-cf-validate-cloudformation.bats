@@ -4,6 +4,18 @@ load 'test_helper'
 
 scr='aws-cf-validate-cloudformation.sh'
 
+@test "rejects missing or empty buckets before uploading templates" {
+  assert_options_rejected -t example.json
+  assert_options_rejected -b '' -t example.json
+  assert_options_rejected -b
+}
+
+@test "rejects missing or empty templates before uploading" {
+  assert_options_rejected -b s3://example
+  assert_options_rejected -b s3://example -t ''
+  assert_options_rejected -b s3://example -t
+}
+
 
 @test "Should print help successfully if requested" {
   run $scr -h

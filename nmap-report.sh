@@ -46,7 +46,7 @@ while getopts ":p:r:s:t:h" opt; do
         ;;
   esac
 done
-[[ -n "$TARGET" ]] || { usage; exit 1; }
+[[ -n "$TARGET" ]] || { e_error "Missing required option: -t"; usage; exit 1; }
 
 
 ## MAIN

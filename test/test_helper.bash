@@ -1,5 +1,39 @@
 # Bats populates these variables after each run command.
 # shellcheck disable=SC2154
+assert_options_rejected() {
+    local script="$BATS_TEST_DIRNAME/../${scr#./}"
+    export OPTIONS_COMMAND_LOG="$BATS_TEST_TMPDIR/options.commands"
+    : > "$OPTIONS_COMMAND_LOG"
+    run bash -c '
+        unexpected_command() {
+            printf "%s\n" "$*" >> "$OPTIONS_COMMAND_LOG"
+            return 1
+        }
+        aws() { [[ "$*" == --version ]] || unexpected_command aws "$@"; }
+        nmap() { [[ "$*" == --version ]] || unexpected_command nmap "$@"; }
+        xsltproc() { [[ "$*" == --version ]] || unexpected_command xsltproc "$@"; }
+        jq() { [[ "$*" == --version ]] || unexpected_command jq "$@"; }
+        python() {
+            [[ "$*" == --version || "$*" == "-c import json.tool" ]] \
+                || unexpected_command python "$@"
+        }
+        curl() { unexpected_command curl "$@"; }
+        openssl() { unexpected_command openssl "$@"; }
+        export -f unexpected_command aws nmap xsltproc jq python curl openssl
+        exec "$@" </dev/null
+    ' _ "$script" "$@"
+    [[ "$status" -eq 1 ]] || {
+        printf 'Expected status 1, got %s:\n%s\n' "$status" "$output" >&2
+        return 1
+    }
+    assert_output --partial 'Usage:'
+    [[ ! -s "$OPTIONS_COMMAND_LOG" ]] || {
+        printf 'Unexpected commands before option validation:\n' >&2
+        cat "$OPTIONS_COMMAND_LOG" >&2
+        return 1
+    }
+}
+
 assert_success() {
     if [[ "$status" -ne 0 ]]; then
         printf 'Expected success, got status %s:\n%s\n' "$status" "$output" >&2

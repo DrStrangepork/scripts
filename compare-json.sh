@@ -45,25 +45,9 @@ while getopts ":cds:t:uh" opt; do
         ;;
     d)  DIFF=true
         ;;
-    s)  SRCtmp=/tmp/src--$(basename $OPTARG)
-        SOURCE=$OPTARG
-        if [[ ! -s $SOURCE ]]; then
-          e_error "Missing file $SOURCE"
-          exit 1
-        elif ! jq -S '' $SOURCE > $SRCtmp; then
-          e_error "$SOURCE failed json validation"
-          exit 1
-        fi
+    s)  SOURCE=$OPTARG
         ;;
     t)  TARGET=$OPTARG
-        TRGtmp=/tmp/trg--$(basename $TARGET)
-        if [[ ! -s $TARGET ]]; then
-          e_error "Missing file $TARGET"
-          exit 1
-        elif ! jq -S '' $TARGET > $TRGtmp; then
-          e_error "$TARGET failed json validation"
-          exit 1
-        fi
         ;;
     u)  UPDATE=true
         ;;
@@ -74,6 +58,25 @@ while getopts ":cds:t:uh" opt; do
         ;;
   esac
 done
+[[ -n "$SOURCE" ]] || { e_error "Missing required option: -s"; usage; exit 1; }
+[[ -n "$TARGET" ]] || { e_error "Missing required option: -t"; usage; exit 1; }
+
+SRCtmp="/tmp/src--$(basename "$SOURCE")"
+TRGtmp="/tmp/trg--$(basename "$TARGET")"
+if [[ ! -s "$SOURCE" ]]; then
+  e_error "Missing file $SOURCE"
+  exit 1
+elif ! jq -S '.' "$SOURCE" > "$SRCtmp"; then
+  e_error "$SOURCE failed json validation"
+  exit 1
+fi
+if [[ ! -s "$TARGET" ]]; then
+  e_error "Missing file $TARGET"
+  exit 1
+elif ! jq -S '.' "$TARGET" > "$TRGtmp"; then
+  e_error "$TARGET failed json validation"
+  exit 1
+fi
 [[ -s "$SRCtmp" && -s "$TRGtmp" ]] || { usage; exit 1; }
 
 
@@ -84,7 +87,7 @@ if ! diff $SRCtmp $TRGtmp >/dev/null; then
   else
     vimdiff $SRCtmp $TRGtmp
     if [ $UPDATE ]; then
-      if ! jq -S '' $SRCtmp >/dev/null; then
+      if ! jq -S '.' "$SRCtmp" >/dev/null; then
         e_error "$SRCtmp failed json validation"
         exit 1
       elif ! diff $SRCtmp $SOURCE >/dev/null; then
@@ -96,7 +99,7 @@ if ! diff $SRCtmp $TRGtmp >/dev/null; then
       else
         e_note "No updates made to $SRCtmp"
       fi
-      if ! jq -S '' $TRGtmp >/dev/null; then
+      if ! jq -S '.' "$TRGtmp" >/dev/null; then
         e_error "$TRGtmp failed json validation"
         exit 1
       elif ! diff $TRGtmp $TARGET >/dev/null; then
