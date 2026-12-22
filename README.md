@@ -44,6 +44,8 @@ Helpful scripts I've written for various reasons
 - awscp.py
   - Copies a source AWS credentials profile to a target profile of a different name
 
+Scripts can source [lib/shell-utils.sh](lib/shell-utils.sh) for consistent colors, headers, logging, and user confirmation.
+
 ## Contributors
 
 Simple instructions for testing:
