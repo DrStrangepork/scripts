@@ -8,7 +8,11 @@ for test in "$test_directory"/*.bats; do
     script=${test##*/}
     script=${script#test-}
     script=${script%.bats}
-    [[ ! -f "$script.sh" ]] || script="$script.sh"
+    if [[ -f "$script.sh" ]]; then
+        script="$script.sh"
+    elif [[ -f "$script.py" ]]; then
+        script="$script.py"
+    fi
     printf '\n# Testing %s\n' "$script"
     if ! bats "$test"; then
         result=1
