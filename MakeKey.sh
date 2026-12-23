@@ -11,6 +11,7 @@ usage() {
   sed 's/^ *://' <<-EOF
   :Usage: MakeKey [-d DOMAIN [-p 'PASSWORD']] [-q] [-o] [-x] [-v] [-z] [-V] [-h] [-H]
   :Creates Standard SSL Certificate files for entered domainname
+  :Run with no arguments to prompt for the domain and password (challenge phrase).
   :  -d DOMAIN   = domain for the cert
   :  -p PASSWORD = challenge phrase (must be wrapped in single quotes)
   :  -q          = quick (auto-generated challenge phrase)
@@ -108,9 +109,9 @@ while getopts ":d:p:qoxvzVhH" opt; do
   esac
 done
 
-if [[ $OPTIND -eq 1 && $# -gt 0 ]]; then
+if [[ $OPTIND -le $# ]]; then
   usage
-  exit
+  exit 1
 fi
 
 # Protect existing certificate files!
@@ -140,7 +141,7 @@ fi
 # Generate PW
 if [[ -z "$PW" ]]; then
   until [[ "$PW" =~ [a-z] ]] && [[ "$PW" =~ [A-Z] ]] && [[ "$PW" =~ [0-9] ]] && [[ "$PW" =~ [~!@#$%^\&*()_+\`{[}]|\<,\>.\?:\;/] ]]; do
-    PW=`< /dev/urandom tr -dc [:graph:] | head -c 12`
+    PW=$(LC_ALL=C tr -dc '[:graph:]' < /dev/urandom | head -c 12)
   done
 fi
 

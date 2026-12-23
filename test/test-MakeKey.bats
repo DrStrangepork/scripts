@@ -9,37 +9,137 @@ scr='./MakeKey.sh'
   assert_options_rejected -d example.com -p
 }
 
-# setup() {
-#   setupTestEnv
-#   # source $scr
-#   # COMP_WORDS=()
-# }
+setup() {
+  script="$BATS_TEST_DIRNAME/../MakeKey.sh"
+  cd "$BATS_TEST_TMPDIR" || return 1
+  export MAKEKEY_COMMAND_LOG="$BATS_TEST_TMPDIR/commands.log"
+  : > "$MAKEKEY_COMMAND_LOG"
+  # shellcheck disable=SC2329
+  openssl() {
+    printf 'openssl %s\n' "$*" >> "$MAKEKEY_COMMAND_LOG"
+    return 1
+  }
+  # shellcheck disable=SC2329
+  zip() {
+    printf 'zip %s\n' "$*" >> "$MAKEKEY_COMMAND_LOG"
+    return 1
+  }
+  export -f openssl zip
+}
 
-# teardown() {
-#   teardownTestEnv
-# }
+run_makekey_with_input() {
+  local input=$1
+  shift
+  # shellcheck disable=SC2329
+  openssl() {
+    printf '%s\n' "$@" >> "$MAKEKEY_COMMAND_LOG"
+    case "$1" in
+      req)
+        shift
+        while [[ $# -gt 0 ]]; do
+          case "$1" in
+            -keyout) printf 'stub private key\n' > "$2"; shift ;;
+            -out) printf 'stub certificate request\n' > "$2"; shift ;;
+          esac
+          shift
+        done
+        ;;
+      rsa) printf 'stub RSA private key\n' ;;
+      *) return 1 ;;
+    esac
+  }
+  export -f openssl
+  run "$script" "$@" <<< "$input"
 
+  assert_success
+  [ -f example.com.csr ]
+  [ -f example.com.pem.key ]
+  [ -f example.com.rsa.key ]
+  [ "$(< example.com-passphrase.txt)" = 'TestPassword1!' ]
+  [[ "$(< "$MAKEKEY_COMMAND_LOG")" == *'/CN=example.com'* ]]
+}
+
+@test "uses the provided domain and password without prompting" {
+  run_makekey_with_input '' -d example.com -p 'TestPassword1!'
+
+  refute_output --partial 'Enter the domain'
+  refute_output --partial 'Enter the challenge phrase'
+}
+
+@test "uses the prompted domain and password when no arguments are provided" {
+  run_makekey_with_input $'example.com\nTestPassword1!'
+
+  assert_output --partial 'Enter the domain'
+  assert_output --partial 'Enter the challenge phrase for example.com'
+}
+
+@test "uses the provided domain and prompts only for the password" {
+  run_makekey_with_input 'TestPassword1!' -d example.com
+
+  refute_output --partial 'Enter the domain'
+  assert_output --partial 'Enter the challenge phrase for example.com'
+}
 
 @test "Should print help successfully if requested" {
-  run $scr -h
+  run "$script" -h
 
   assert_success
   assert_line --partial "Usage:"
+  assert_line --partial "Run with no arguments to prompt for the domain and password"
 }
 
 @test "Should print help if an unrecognized option is used, and exit unsuccessfully" {
-  run $scr -w
+  run "$script" -w
 
   assert_failure
   assert_line --partial "Usage:"
 }
 
 @test "Should print help if an unrecognized command is used, and exit unsuccessfully" {
-  skip "TEST NOT ACCOUNTED FOR"
-  run $scr imaginary-command
+  assert_options_rejected imaginary-command
+}
 
-  assert_failure
-  assert_line --partial "Usage:"
+@test "rejects unexpected positional arguments after valid options or --" {
+  assert_options_rejected -d example.com imaginary-command
+  assert_options_rejected -- imaginary-command
+}
+
+@test "generates a valid password under UTF-8 for blank input and quick mode" {
+  # shellcheck disable=SC2329
+  openssl() {
+    if [[ ${#PW} -eq 12 && "$PW" =~ [a-z] && "$PW" =~ [A-Z] \
+        && "$PW" =~ [0-9] && "$PW" =~ [^[:alnum:]] ]]; then
+      printf 'Generated valid 12-character password\n'
+    fi
+    return 1
+  }
+  export -f openssl
+
+  local mode
+  for mode in interactive quick; do
+    run env LC_ALL=C.UTF-8 python3 -c '
+import subprocess
+import sys
+
+arguments = [] if sys.argv[2] == "interactive" else ["-d", "example.com", "-q"]
+result = subprocess.run(
+    [sys.argv[1], *arguments],
+    input="example.com\n\n",
+    capture_output=True,
+    text=True,
+    errors="backslashreplace",
+    timeout=10,
+)
+sys.stdout.write(result.stdout)
+sys.stderr.write(result.stderr)
+sys.exit(result.returncode)
+' "$script" "$mode"
+
+    [ "$status" -eq 1 ]
+    assert_output --partial 'Generated valid 12-character password'
+    refute_output --partial 'Illegal byte sequence'
+    refute_output --partial 'Traceback'
+  done
 }
 
 # MakeKey_cert_file_test1
@@ -57,40 +157,46 @@ scr='./MakeKey.sh'
 
 
 @test "Should print warning if *.csr files found in the current directory, and exit unsuccessfully" {
-  skip "TEST NOT ACCOUNTED FOR"
-  run $scr
-  # touch $TEST_DIRECTORY/test.csr
+  printf 'existing certificate request\n' > "existing request.csr"
+  run "$script" </dev/null
 
-  # run bash -xc "$TEST_DIRECTORY/$scr"
-
-  assert_failure
+  [ "$status" -eq 1 ]
   assert_line --partial "Certificate files found"
+  [ "$(< "existing request.csr")" = 'existing certificate request' ]
+  [ ! -s "$MAKEKEY_COMMAND_LOG" ]
+  refute_output --partial 'Enter the domain'
 }
 
 # MakeKey_cert_file_test2
 
 @test "Should print warning if *.key files found in the current directory, and exit unsuccessfully" {
-  skip "TEST NOT ACCOUNTED FOR"
-  run $scr
+  printf 'existing private key\n' > existing.key
+  run "$script" </dev/null
 
-  assert_failure
+  [ "$status" -eq 1 ]
   assert_line --partial "Certificate files found"
+  [ "$(< existing.key)" = 'existing private key' ]
+  [ ! -s "$MAKEKEY_COMMAND_LOG" ]
+  refute_output --partial 'Enter the domain'
 }
 
 # MakeKey_cert_file_test3
 
 @test "Should print warning if *passphrase.txt files found in the current directory, and exit unsuccessfully" {
-  skip "TEST NOT ACCOUNTED FOR"
-  run $scr
+  printf 'existing passphrase\n' > example-passphrase.txt
+  run "$script" </dev/null
 
-  assert_failure
+  [ "$status" -eq 1 ]
   assert_line --partial "Certificate files found"
+  [ "$(< example-passphrase.txt)" = 'existing passphrase' ]
+  [ ! -s "$MAKEKEY_COMMAND_LOG" ]
+  refute_output --partial 'Enter the domain'
 }
 
 # MakeKey_cert_file_test4
 
 @test "Should print extended help successfully if requested" {
-  run $scr -H
+  run "$script" -H
 
   assert_success
   assert_line --partial "Enter a strong challenge phrase"

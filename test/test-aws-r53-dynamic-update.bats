@@ -39,9 +39,59 @@ scr='aws-r53-dynamic-update.sh'
 }
 
 @test "Should execute 'aws route53 change-resource-record-sets' command" {
-  skip "TEST CASE NEEDS TO BE ADDED"
-  run $scr
+  export ROUTE53_TEST_DIR="$BATS_TEST_TMPDIR"
+  cd "$BATS_TEST_TMPDIR" || return 1
+  printf '192.0.2.10\n' > state.ip
+  run bash -c '
+    aws() {
+      [[ "$*" == --version ]] && return 0
+      printf "%s\n" "$@" > "$ROUTE53_TEST_DIR/aws.args"
+      while [[ $# -gt 0 ]]; do
+        if [[ "$1" == --change-batch ]]; then
+          cp "${2#file://}" "$ROUTE53_TEST_DIR/change.json" || return 1
+        fi
+        shift
+      done
+      printf "%s\n" "{\"ChangeInfo\":{\"Id\":\"/change/test\",\"Status\":\"PENDING\"}}"
+    }
+    curl() { printf "192.0.2.20\n"; }
+    export -f aws curl
+    "$1" -r host.example.com -z ZEXAMPLE -p test-profile \
+        -c "Test DNS update" -t 600 -s state.ip -l update.log
+  ' _ "$BATS_TEST_DIRNAME/../$scr"
 
+  assert_success
+  assert_output ''
+  [ "$(< state.ip)" = '192.0.2.20' ]
+  [ ! -e update.log.tmp ]
+  local batch
+  batch=$(tail -n 1 aws.args)
+  [ ! -e "${batch#file://}" ]
+
+  run jq -Rn -e '
+    [inputs] |
+    length == 8 and
+    .[0:7] == ["--profile", "test-profile", "route53",
+      "change-resource-record-sets", "--hosted-zone-id", "ZEXAMPLE", "--change-batch"] and
+    (.[7] | startswith("file://"))
+  ' aws.args
+  assert_success
+
+  run jq -e '. == {
+    "Comment": "Test DNS update",
+    "Changes": [{
+      "Action": "UPSERT",
+      "ResourceRecordSet": {
+        "Name": "host.example.com.",
+        "Type": "A",
+        "TTL": 600,
+        "ResourceRecords": [{"Value": "192.0.2.20"}]
+      }
+    }]
+  }' change.json
+  assert_success
+
+  run jq -e '.ChangeInfo == {"Id": "/change/test", "Status": "PENDING"}' update.log
   assert_success
 }
 
