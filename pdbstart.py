@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
+import argparse
 import datetime
 import json
 import pdb
 import pprint
+
+parser = argparse.ArgumentParser(description='Start an interactive AWS debugging session')
+parser.parse_args()
+
 import boto3
 import botocore.exceptions
 

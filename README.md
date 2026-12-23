@@ -57,3 +57,7 @@ Simple instructions for testing:
 1. Add the repository to `PATH` and run `bash test/test.sh`
 
 The suite labels each script being tested and checks required options with stubbed external commands.
+
+The [Tests workflow](.github/workflows/tests.yml) installs [requirements-dev.txt](requirements-dev.txt), which includes the runtime [requirements.txt](requirements.txt) and Ruff, then checks dependency compatibility, AWS SDK imports, Python syntax, and Pyflakes (`F`) lint rules on every Python version in its matrix without creating AWS clients or running the interactive debugger.
+
+Python CLI help and argument validation run before third-party imports, so `--help` works without installed AWS dependencies, including for `pdbstart.py`. Install development dependencies in a virtual environment with `python -m pip install -r requirements-dev.txt`; run the script-level lint checks with `python -m ruff check --select F *.py`.

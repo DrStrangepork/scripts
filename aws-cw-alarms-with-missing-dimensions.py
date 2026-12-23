@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 import argparse
 import re
-import boto3
-from botocore.exceptions import ClientError
 
 
 class Debug(argparse.Action):
@@ -132,6 +130,9 @@ if __name__ == "__main__":
                         action=Debug, nargs=0,
                         help=argparse.SUPPRESS)
     args = parser.parse_args()
+
+    import boto3
+    from botocore.exceptions import ClientError
 
     cloudwatch = boto3.client('cloudwatch')
     paginator = cloudwatch.get_paginator('describe_alarms')

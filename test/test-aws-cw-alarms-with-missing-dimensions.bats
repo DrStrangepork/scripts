@@ -51,6 +51,23 @@ with patch.dict(sys.modules, modules), patch.object(sys, "argv", [script, *argum
   refute_output --partial 'AWS client:'
 }
 
+@test "prints help without installed AWS dependencies" {
+  run_without_python_dependencies "$BATS_TEST_DIRNAME/../aws-cw-alarms-with-missing-dimensions.py" --help
+
+  assert_success
+  assert_output --partial 'usage:'
+  assert_output --partial '--delete'
+  refute_output --partial 'Traceback'
+}
+
+@test "rejects invalid arguments before importing AWS dependencies" {
+  run_without_python_dependencies "$BATS_TEST_DIRNAME/../aws-cw-alarms-with-missing-dimensions.py" --unknown
+
+  [ "$status" -eq 2 ]
+  assert_output --partial 'unrecognized arguments: --unknown'
+  refute_output --partial 'Traceback'
+}
+
 @test "rejects unknown options and unexpected flag values before AWS access" {
   run_cloudwatch --unknown
   [ "$status" -eq 2 ]

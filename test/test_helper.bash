@@ -1,5 +1,18 @@
 # Bats populates these variables after each run command.
 # shellcheck disable=SC2154
+run_without_python_dependencies() {
+    run python3 -c '
+import runpy
+import sys
+from unittest.mock import patch
+
+script = sys.argv[1]
+with patch.dict(sys.modules, {"boto3": None, "botocore": None, "botocore.exceptions": None}):
+    with patch.object(sys, "argv", [script, *sys.argv[2:]]):
+        runpy.run_path(script, run_name="__main__")
+' "$@"
+}
+
 assert_options_rejected() {
     local script="$BATS_TEST_DIRNAME/../${scr#./}"
     export OPTIONS_COMMAND_LOG="$BATS_TEST_TMPDIR/options.commands"
